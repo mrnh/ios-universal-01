@@ -23,5 +23,5 @@ struct ContentView: View {
 }
 
 #Preview {
-    ContentView(appInfo: AppInfo(name: "Universal", version: "1.0", build: "1"))
+    ContentView(appInfo: AppInfo(name: "Universal-01", version: "1.0", build: "1"))
 }

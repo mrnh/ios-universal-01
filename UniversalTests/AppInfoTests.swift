@@ -32,6 +32,6 @@ struct AppInfoTests {
     }
 
     @Test func runningAppHasItsName() {
-        #expect(AppInfo.current.name == "Universal")
+        #expect(AppInfo.current.name == "Universal-01")
     }
 }

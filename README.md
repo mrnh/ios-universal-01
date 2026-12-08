@@ -45,4 +45,4 @@ The source folders are synchronized with Xcode, so new files added on disk appea
 ## Versioning and identifiers
 
 - Version and build number live in `Config/Base.xcconfig` (`MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`).
-- Bundle ID: `com.mrnh.universal`. It can still change until the app is registered with Apple.
+- Bundle ID: `com.mrnh.universal01` (tests: `com.mrnh.universal01.tests`). It can still change until the app is registered with Apple.
