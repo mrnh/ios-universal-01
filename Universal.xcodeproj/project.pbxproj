@@ -14,6 +14,13 @@
 			remoteGlobalIDString = 0A000000000000000000000A;
 			remoteInfo = Universal;
 		};
+		0A000000000000000000001E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0A0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0A000000000000000000000A;
+			remoteInfo = Universal;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
@@ -21,6 +28,7 @@
 		0A000000000000000000001D /* Local.xcconfig.example */ = {isa = PBXFileReference; lastKnownFileType = text; path = Local.xcconfig.example; sourceTree = "<group>"; };
 		0A0000000000000000000006 /* Universal.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Universal.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		0A0000000000000000000007 /* UniversalTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = UniversalTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		0A000000000000000000001F /* UniversalUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = UniversalUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -32,6 +40,11 @@
 		0A0000000000000000000009 /* UniversalTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = UniversalTests;
+			sourceTree = "<group>";
+		};
+		0A0000000000000000000020 /* UniversalUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = UniversalUITests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -51,6 +64,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		0A0000000000000000000021 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -59,6 +79,7 @@
 			children = (
 				0A0000000000000000000008 /* Universal */,
 				0A0000000000000000000009 /* UniversalTests */,
+				0A0000000000000000000020 /* UniversalUITests */,
 				0A0000000000000000000004 /* Config */,
 				0A0000000000000000000003 /* Products */,
 			);
@@ -69,6 +90,7 @@
 			children = (
 				0A0000000000000000000006 /* Universal.app */,
 				0A0000000000000000000007 /* UniversalTests.xctest */,
+				0A000000000000000000001F /* UniversalUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -130,6 +152,29 @@
 			productReference = 0A0000000000000000000007 /* UniversalTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		0A0000000000000000000022 /* UniversalUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0A0000000000000000000023 /* Build configuration list for PBXNativeTarget "UniversalUITests" */;
+			buildPhases = (
+				0A0000000000000000000024 /* Sources */,
+				0A0000000000000000000021 /* Frameworks */,
+				0A0000000000000000000025 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				0A0000000000000000000026 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				0A0000000000000000000020 /* UniversalUITests */,
+			);
+			name = UniversalUITests;
+			packageProductDependencies = (
+			);
+			productName = UniversalUITests;
+			productReference = 0A000000000000000000001F /* UniversalUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -144,6 +189,10 @@
 						CreatedOnToolsVersion = 27.2;
 					};
 					0A000000000000000000000B = {
+						CreatedOnToolsVersion = 27.2;
+						TestTargetID = 0A000000000000000000000A;
+					};
+					0A0000000000000000000022 = {
 						CreatedOnToolsVersion = 27.2;
 						TestTargetID = 0A000000000000000000000A;
 					};
@@ -165,6 +214,7 @@
 			targets = (
 				0A000000000000000000000A /* Universal */,
 				0A000000000000000000000B /* UniversalTests */,
+				0A0000000000000000000022 /* UniversalUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -178,6 +228,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		0A0000000000000000000011 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0A0000000000000000000025 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -201,6 +258,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		0A0000000000000000000024 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -208,6 +272,11 @@
 			isa = PBXTargetDependency;
 			target = 0A000000000000000000000A /* Universal */;
 			targetProxy = 0A0000000000000000000012 /* PBXContainerItemProxy */;
+		};
+		0A0000000000000000000026 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 0A000000000000000000000A /* Universal */;
+			targetProxy = 0A000000000000000000001E /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -347,6 +416,30 @@
 			};
 			name = Release;
 		};
+		0A0000000000000000000027 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).universal01.uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Universal;
+			};
+			name = Debug;
+		};
+		0A0000000000000000000028 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).universal01.uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Universal;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -373,6 +466,15 @@
 			buildConfigurations = (
 				0A000000000000000000001B /* Debug */,
 				0A000000000000000000001C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		0A0000000000000000000023 /* Build configuration list for PBXNativeTarget "UniversalUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0A0000000000000000000027 /* Debug */,
+				0A0000000000000000000028 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

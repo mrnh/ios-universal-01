@@ -1,0 +1,156 @@
+import XCTest
+
+/// End-to-end tests of the main flows: create, read, update and delete notes.
+/// Each test starts the app with an empty in-memory store.
+@MainActor
+final class NotesUITests: XCTestCase {
+    private lazy var app: XCUIApplication = {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing"]
+        app.launch()
+        return app
+    }()
+
+    override func setUp() async throws {
+        continueAfterFailure = false
+    }
+
+    func testCreateNoteWithMarkdown() {
+        XCTAssertTrue(app.staticTexts["No Notes"].waitForExistence(timeout: 5))
+        attachScreenshot(named: "1 Empty list")
+
+        createNote(title: "Groceries", body: "Things to buy:\n- Milk\n- **Bread**")
+        attachScreenshot(named: "2 Editing")
+
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.staticTexts["Bread"].waitForExistence(timeout: 2), "markdown is rendered without asterisks")
+        XCTAssertFalse(app.staticTexts["**Bread**"].exists)
+        attachScreenshot(named: "3 Reading")
+
+        goBack()
+        XCTAssertTrue(firstCell.waitForExistence(timeout: 2))
+        XCTAssertTrue(cell(0, contains: "Groceries"))
+        attachScreenshot(named: "4 List")
+    }
+
+    func testUntouchedNewNoteIsDiscarded() {
+        app.buttons["New Note"].firstMatch.tap()
+        XCTAssertTrue(app.textFields["note.title"].waitForExistence(timeout: 2))
+
+        goBack()
+
+        XCTAssertTrue(app.staticTexts["No Notes"].waitForExistence(timeout: 2))
+    }
+
+    func testMostRecentlyChangedNoteComesFirst() {
+        createNote(title: "Alpha", body: "First")
+        goBack()
+        createNote(title: "Beta", body: "Second")
+        goBack()
+        XCTAssertTrue(firstCell.waitForExistence(timeout: 2))
+        XCTAssertTrue(cell(0, contains: "Beta"))
+
+        // Edit the older note; it moves to the top.
+        app.cells.element(boundBy: 1).tap()
+        app.buttons["Edit"].tap()
+        let body = app.textViews["note.body"].exists ? app.textViews["note.body"] : app.textFields["note.body"]
+        body.tap()
+        body.typeText(" updated")
+        app.buttons["Done"].tap()
+        goBack()
+
+        XCTAssertTrue(firstCell.waitForExistence(timeout: 2))
+        XCTAssertTrue(cell(0, contains: "Alpha"))
+    }
+
+    func testDeleteNoteFromDetailView() {
+        createNote(title: "Temporary", body: "Delete me")
+        app.buttons["Done"].tap()
+
+        app.buttons["More"].tap()
+        app.buttons["Delete Note"].firstMatch.tap()
+        attachScreenshot(named: "Delete confirmation")
+        // The confirmation dialog has its own "Delete Note" button.
+        let confirm = app.buttons.matching(identifier: "Delete Note").allElementsBoundByIndex.last!
+        confirm.tap()
+
+        XCTAssertTrue(app.staticTexts["No Notes"].waitForExistence(timeout: 3))
+    }
+
+    func testDeleteNoteBySwiping() {
+        createNote(title: "Swipe me", body: "")
+        goBack()
+        XCTAssertTrue(firstCell.waitForExistence(timeout: 2))
+
+        firstCell.swipeLeft()
+        app.buttons["Delete"].tap()
+
+        XCTAssertTrue(app.staticTexts["No Notes"].waitForExistence(timeout: 3))
+    }
+
+    func testAddAndRemovePhoto() throws {
+        createNote(title: "With photo", body: "")
+        app.buttons["Done"].tap()
+
+        app.buttons["More"].tap()
+        app.buttons["Add Photo"].tap()
+
+        // The system photo picker runs in its own process.
+        let picker = XCUIApplication(bundleIdentifier: "com.apple.mobileslideshow.photospicker")
+        let photo = picker.images.matching(identifier: "PXGGridLayout-Info").firstMatch
+        guard photo.waitForExistence(timeout: 10) else {
+            throw XCTSkip("The simulator's photo library is empty.")
+        }
+        photo.tap()
+
+        XCTAssertTrue(app.images["Photo"].waitForExistence(timeout: 10))
+        attachScreenshot(named: "5 Photo")
+        goBack()
+        XCTAssertTrue(firstCell.waitForExistence(timeout: 2))
+        attachScreenshot(named: "6 List with thumbnail")
+        firstCell.tap()
+
+        app.buttons["More"].tap()
+        app.buttons["Remove Photo"].tap()
+        XCTAssertFalse(app.images["Photo"].waitForExistence(timeout: 2))
+    }
+
+    // MARK: Helpers
+
+    private var firstCell: XCUIElement {
+        app.cells.element(boundBy: 0)
+    }
+
+    /// Whether the list cell at `index` shows `text`. The row combines its texts into one element.
+    private func cell(_ index: Int, contains text: String) -> Bool {
+        app.cells.element(boundBy: index)
+            .descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", text))
+            .firstMatch
+            .exists
+    }
+
+    private func createNote(title: String, body: String) {
+        app.buttons["New Note"].firstMatch.tap()
+
+        let titleField = app.textFields["note.title"]
+        XCTAssertTrue(titleField.waitForExistence(timeout: 2))
+        titleField.typeText(title)
+
+        guard !body.isEmpty else { return }
+        let bodyField = app.textViews["note.body"].exists ? app.textViews["note.body"] : app.textFields["note.body"]
+        bodyField.tap()
+        bodyField.typeText(body)
+    }
+
+    private func goBack() {
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+    }
+
+    private func attachScreenshot(named name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}
