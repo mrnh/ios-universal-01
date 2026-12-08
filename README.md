@@ -1,6 +1,16 @@
 # Universal
 
-An iPhone app built with SwiftUI. Widgets (WidgetKit) will follow.
+An iPhone notes app built with SwiftUI and SwiftData. Widgets (WidgetKit) will follow.
+
+## Features
+
+- Create, read, update and delete notes. Everything is stored on the device.
+- A note has a title, a body written in Markdown and an optional photo from the photo library.
+- The overview lists all notes, the most recently changed first, with a text preview and a thumbnail.
+- The detail view shows the formatted note and switches to a plain-text Markdown editor with **Edit**.
+
+Supported Markdown: headings, paragraphs, **bold**, *italic*, `code`, ~~strikethrough~~, links,
+bullet and numbered lists (nested), task lists (`- [ ]`, `- [x]`), quotes, code blocks and dividers.
 
 ## Requirements
 
@@ -29,6 +39,10 @@ xcodebuild test -project Universal.xcodeproj -scheme Universal \
   -destination 'platform=iOS Simulator,name=iPhone 17'
 ```
 
+This runs the unit tests and the UI tests. Add `-only-testing:UniversalTests` for the fast unit tests only.
+UI tests launch the app with `-ui-testing`, which uses an empty in-memory store (Debug builds only).
+The photo test needs at least one photo in the simulator's library; it is skipped otherwise.
+
 `DEVELOPER_DIR` is only needed when `xcode-select` points to the Command Line Tools instead of Xcode.
 
 ## Project layout
@@ -36,7 +50,12 @@ xcodebuild test -project Universal.xcodeproj -scheme Universal \
 | Path | Contents |
 | --- | --- |
 | `Universal/` | App sources and asset catalog |
+| `Universal/Model/` | Note model, versioned SwiftData schema, store setup, image processing (no UI code, so a widget can reuse it) |
+| `Universal/Markdown/` | Markdown block parser and its SwiftUI renderer |
+| `Universal/Views/` | Overview list and note detail screens |
+| `Universal/Support/` | Logging, date labels, preview data |
 | `UniversalTests/` | Unit tests (Swift Testing) |
+| `UniversalUITests/` | UI tests of the main flows (XCTest) |
 | `Config/Base.xcconfig` | Shared build settings: bundle ID prefix, version, deployment target, Swift version |
 | `Config/Local.xcconfig` | Your own signing team (git-ignored) |
 
