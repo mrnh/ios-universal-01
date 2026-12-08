@@ -105,7 +105,7 @@ final class NotesUITests: XCTestCase {
         }
         photo.tap()
 
-        XCTAssertTrue(app.images["Photo"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["note.photo"].waitForExistence(timeout: 10))
         attachScreenshot(named: "5 Photo")
         goBack()
         XCTAssertTrue(firstCell.waitForExistence(timeout: 2))
@@ -114,7 +114,7 @@ final class NotesUITests: XCTestCase {
 
         app.buttons["More"].tap()
         app.buttons["Remove Photo"].tap()
-        XCTAssertFalse(app.images["Photo"].waitForExistence(timeout: 2))
+        XCTAssertFalse(app.buttons["note.photo"].waitForExistence(timeout: 2))
     }
 
     func testCheckboxCanBeToggledInPreview() {
@@ -170,7 +170,7 @@ final class NotesUITests: XCTestCase {
     func testImageContextMenu() throws {
         try addPhotoToNewNote()
 
-        let image = app.images["Photo"]
+        let image = app.buttons["note.photo"]
         image.press(forDuration: 1.2)
         XCTAssertTrue(app.buttons["Copy"].waitForExistence(timeout: 2))
         attachScreenshot(named: "9 Image menu")
@@ -187,6 +187,30 @@ final class NotesUITests: XCTestCase {
         app.buttons["Replace…"].tap()
         let picker = XCUIApplication(bundleIdentifier: "com.apple.mobileslideshow.photospicker")
         XCTAssertTrue(picker.images.matching(identifier: "PXGGridLayout-Info").firstMatch.waitForExistence(timeout: 10))
+    }
+
+    func testPhotoOpensFullScreen() throws {
+        try addPhotoToNewNote()
+        attachScreenshot(named: "10 Photo preview")
+
+        app.buttons["note.photo"].tap()
+        XCTAssertTrue(app.buttons["Close"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.descendants(matching: .any)["photo.viewer"].exists)
+        attachScreenshot(named: "11 Photo full screen")
+
+        app.buttons["Close"].tap()
+        XCTAssertTrue(app.buttons["note.photo"].waitForExistence(timeout: 3))
+    }
+
+    func testTappingTaskTextTogglesIt() {
+        createNote(title: "Tasks", body: "- [ ] Buy a very long list of groceries for the week")
+        app.buttons["Done"].tap()
+
+        let task = app.buttons["task.0"]
+        XCTAssertTrue(task.waitForExistence(timeout: 2))
+        // Tap near the end of the row, on the text rather than the checkbox.
+        task.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).tap()
+        XCTAssertEqual(task.value as? String, "Done")
     }
 
     // MARK: Helpers
@@ -214,7 +238,7 @@ final class NotesUITests: XCTestCase {
             throw XCTSkip("The simulator's photo library is empty.")
         }
         photo.tap()
-        XCTAssertTrue(app.images["Photo"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["note.photo"].waitForExistence(timeout: 10))
     }
 
     private var firstCell: XCUIElement {
