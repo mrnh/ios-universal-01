@@ -3,15 +3,19 @@ import SwiftUI
 /// Renders markdown text with block formatting (headings, lists, quotes, code).
 struct MarkdownView: View {
     private let document: MarkdownDocument
+    private let onToggleTask: ((Int) -> Void)?
 
-    init(_ markdown: String) {
+    /// - Parameter onToggleTask: Called with the source line index when a task checkbox
+    ///   is tapped. Without it, checkboxes are read-only.
+    init(_ markdown: String, onToggleTask: ((Int) -> Void)? = nil) {
         self.document = MarkdownDocument(parsing: markdown)
+        self.onToggleTask = onToggleTask
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             ForEach(Array(document.blocks.enumerated()), id: \.offset) { _, block in
-                BlockView(block: block)
+                BlockView(block: block, onToggleTask: onToggleTask)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -21,6 +25,7 @@ struct MarkdownView: View {
 
 private struct BlockView: View {
     let block: MarkdownDocument.Block
+    let onToggleTask: ((Int) -> Void)?
 
     var body: some View {
         switch block {
@@ -36,7 +41,7 @@ private struct BlockView: View {
         case .list(let items):
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                    ListItemView(item: item)
+                    ListItemView(item: item, onToggleTask: onToggleTask)
                 }
             }
 
@@ -77,21 +82,66 @@ private struct BlockView: View {
 
 private struct ListItemView: View {
     let item: MarkdownDocument.ListItem
+    let onToggleTask: ((Int) -> Void)?
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            marker
-                .frame(minWidth: 18, alignment: .trailing)
-            Text(MarkdownInline.attributedString(from: item.text))
-                .strikethrough(isDone, color: .secondary)
-                .foregroundStyle(isDone ? .secondary : .primary)
+        if let toggle {
+            // Interactive task: the checkbox is its own button for VoiceOver and UI tests.
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Button(action: toggle) {
+                    checkbox
+                        .frame(minWidth: 18, alignment: .trailing)
+                        // A larger tap target than the symbol itself.
+                        .padding(10)
+                        .contentShape(.rect)
+                        .padding(-10)
+                }
+                .buttonStyle(.plain)
+                .sensoryFeedback(.selection, trigger: isDone)
+                .accessibilityLabel(Text(MarkdownInline.plainText(from: item.text)))
+                .accessibilityValue(isDone ? Text("Done") : Text("Not done"))
+                .accessibilityIdentifier("task.\(item.line)")
+
+                itemText
+                    .accessibilityHidden(true)
+            }
+            .padding(.leading, indentation)
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                marker
+                    .frame(minWidth: 18, alignment: .trailing)
+                itemText
+            }
+            .padding(.leading, indentation)
+            .accessibilityElement(children: .combine)
         }
-        .padding(.leading, CGFloat(item.level) * 20)
-        .accessibilityElement(children: .combine)
+    }
+
+    private var indentation: CGFloat {
+        CGFloat(item.level) * 20
+    }
+
+    private var itemText: some View {
+        Text(MarkdownInline.attributedString(from: item.text))
+            .strikethrough(isDone, color: .secondary)
+            .foregroundStyle(isDone ? .secondary : .primary)
+            .animation(.snappy, value: isDone)
+    }
+
+    private var toggle: (() -> Void)? {
+        guard case .task = item.marker, let onToggleTask else { return nil }
+        let line = item.line
+        return { onToggleTask(line) }
     }
 
     private var isDone: Bool {
         if case .task(true) = item.marker { true } else { false }
+    }
+
+    private var checkbox: some View {
+        Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
+            .foregroundStyle(isDone ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+            .contentTransition(.symbolEffect(.replace))
     }
 
     @ViewBuilder private var marker: some View {
@@ -104,9 +154,8 @@ private struct ListItemView: View {
             Text("\(number).")
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
-        case .task(let isDone):
-            Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
-                .foregroundStyle(isDone ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+        case .task:
+            checkbox
                 .accessibilityLabel(isDone ? Text("Done") : Text("Not done"))
         }
     }

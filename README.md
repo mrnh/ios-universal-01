@@ -8,6 +8,11 @@ An iPhone notes app built with SwiftUI and SwiftData. Widgets (WidgetKit) will f
 - A note has a title, a body written in Markdown and an optional photo from the photo library.
 - The overview lists all notes, the most recently changed first, with a text preview and a thumbnail.
 - The detail view shows the formatted note and switches to a plain-text Markdown editor with **Edit**.
+- Checklist items can be checked off directly in the formatted view.
+- While editing, a bar above the keyboard formats text: text style (title, heading, subheading, body),
+  bulleted, numbered and checklist items, bold and italic.
+- Pressing Return in a list item continues the list; on an empty item it ends the list.
+- Long-press the photo to copy it, paste an image from the clipboard over it, or replace it.
 
 Supported Markdown: headings, paragraphs, **bold**, *italic*, `code`, ~~strikethrough~~, links,
 bullet and numbered lists (nested), task lists (`- [ ]`, `- [x]`), quotes, code blocks and dividers.

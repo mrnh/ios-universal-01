@@ -1,15 +1,13 @@
+import Combine
 import OSLog
 import PhotosUI
 import SwiftData
 import SwiftUI
+import UIKit
+import UniformTypeIdentifiers
 
 /// Shows one note, rendered as formatted markdown, and switches to an editor for changes.
 struct NoteDetailView: View {
-    private enum Field: Hashable {
-        case title
-        case body
-    }
-
     let note: Note
     /// Called after the user confirmed deleting the note.
     let onDelete: () -> Void
@@ -21,7 +19,10 @@ struct NoteDetailView: View {
     @State private var isLoadingImage = false
     @State private var isShowingImageError = false
     @State private var isConfirmingDelete = false
-    @FocusState private var focusedField: Field?
+    @State private var isBodyFocused = false
+    @State private var editorController = MarkdownEditorController()
+    @State private var hasPasteboardImage = UIPasteboard.general.hasImages
+    @FocusState private var isTitleFocused: Bool
 
     init(note: Note, onDelete: @escaping () -> Void) {
         self.note = note
@@ -53,13 +54,20 @@ struct NoteDetailView: View {
         }
         .onAppear {
             if isEditing {
-                focusedField = note.title.isEmpty ? .title : .body
+                if note.title.isEmpty { isTitleFocused = true } else { isBodyFocused = true }
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIPasteboard.changedNotification)) { _ in
+            hasPasteboardImage = UIPasteboard.general.hasImages
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            // Another app may have copied something in the meantime.
+            hasPasteboardImage = UIPasteboard.general.hasImages
         }
         .alert("Couldn’t Add Photo", isPresented: $isShowingImageError) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text("The selected image could not be read. Please try another one.")
+            Text("The image could not be read. Please try another one.")
         }
         .confirmationDialog("Delete this note?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
             Button("Delete Note", role: .destructive, action: onDelete)
@@ -88,7 +96,10 @@ struct NoteDetailView: View {
                 Text("No text yet. Tap Edit to start writing.")
                     .foregroundStyle(.secondary)
             } else {
-                MarkdownView(note.body)
+                MarkdownView(note.body) { line in
+                    note.setBody(MarkdownEditing.toggleTask(atLine: line, in: note.body))
+                    save()
+                }
             }
         }
     }
@@ -97,19 +108,20 @@ struct NoteDetailView: View {
         VStack(alignment: .leading, spacing: 16) {
             TextField("Title", text: titleBinding)
                 .font(.largeTitle.bold())
-                .focused($focusedField, equals: .title)
+                .focused($isTitleFocused)
                 .accessibilityIdentifier("note.title")
                 .submitLabel(.next)
-                .onSubmit { focusedField = .body }
+                .onSubmit { isBodyFocused = true }
 
             imageSection
 
-            TextField("Start writing. Markdown is supported.", text: bodyBinding, axis: .vertical)
-                .focused($focusedField, equals: .body)
-                .accessibilityIdentifier("note.body")
-                .frame(maxWidth: .infinity, minHeight: 200, alignment: .topLeading)
-                .contentShape(.rect)
-                .onTapGesture { focusedField = .body }
+            MarkdownTextView(
+                text: bodyBinding,
+                isFocused: $isBodyFocused,
+                placeholder: String(localized: "Start writing. Markdown is supported."),
+                controller: editorController,
+                accessory: AnyView(FormattingBar(controller: editorController))
+            )
         }
     }
 
@@ -120,6 +132,18 @@ struct NoteDetailView: View {
                 .background(.fill.tertiary, in: .rect(cornerRadius: 12))
         } else if let imageData = note.imageData {
             NoteImageView(data: imageData)
+                .contextMenu {
+                    Button("Copy", systemImage: "doc.on.doc") {
+                        UIPasteboard.general.setData(imageData, forPasteboardType: UTType.jpeg.identifier)
+                    }
+                    Button("Paste", systemImage: "doc.on.clipboard") {
+                        Task { await pasteImage() }
+                    }
+                    .disabled(!hasPasteboardImage)
+                    Button("Replace…", systemImage: "photo.on.rectangle") {
+                        isShowingPhotoPicker = true
+                    }
+                }
         }
     }
 
@@ -175,9 +199,10 @@ struct NoteDetailView: View {
             isEditing = editing
         }
         if editing {
-            focusedField = .body
+            isBodyFocused = true
         } else {
-            focusedField = nil
+            isTitleFocused = false
+            isBodyFocused = false
             save()
         }
     }
@@ -193,16 +218,42 @@ struct NoteDetailView: View {
             guard let data = try await item.loadTransferable(type: Data.self) else {
                 throw NoteImageProcessor.ProcessingError.unreadableImage
             }
-            let image = try await NoteImageProcessor.processInBackground(data)
-            try Task.checkCancellation()
-            note.setImage(image)
-            save()
+            try await setImage(from: data)
         } catch is CancellationError {
             // The view went away; nothing to do.
         } catch {
             Logger.notes.error("Could not add photo: \(error)")
             isShowingImageError = true
         }
+    }
+
+    /// Replaces the photo with the image on the clipboard.
+    private func pasteImage() async {
+        let pasteboard = UIPasteboard.general
+        // Ask for a single representation: each read may show the system's paste prompt.
+        let type = [UTType.heic, .jpeg, .png, .image]
+            .map(\.identifier)
+            .first { pasteboard.contains(pasteboardTypes: [$0]) }
+        let data = type.flatMap { pasteboard.data(forPasteboardType: $0) } ?? pasteboard.image?.pngData()
+        guard let data else {
+            isShowingImageError = true
+            return
+        }
+        isLoadingImage = true
+        defer { isLoadingImage = false }
+        do {
+            try await setImage(from: data)
+        } catch {
+            Logger.notes.error("Could not paste photo: \(error)")
+            isShowingImageError = true
+        }
+    }
+
+    private func setImage(from data: Data) async throws {
+        let image = try await NoteImageProcessor.processInBackground(data)
+        try Task.checkCancellation()
+        note.setImage(image)
+        save()
     }
 
     private func save() {

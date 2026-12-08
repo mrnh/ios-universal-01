@@ -32,6 +32,8 @@ struct MarkdownDocument: Equatable, Sendable {
         /// Nesting depth, starting at 0.
         var level: Int
         var text: String
+        /// Index of the source line, counted from 0. Used to check off tasks in the text.
+        var line: Int = 0
     }
 
     let blocks: [Block]
@@ -130,6 +132,7 @@ private struct Parser {
 
             var item = item
             item.level = indents.count - 1
+            item.line = index
             items.append(item)
             index += 1
         }

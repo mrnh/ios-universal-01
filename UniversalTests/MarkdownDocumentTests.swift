@@ -36,11 +36,11 @@ struct MarkdownDocumentTests {
     @Test func parsesBulletListsWithNesting() {
         #expect(blocks("- a\n* b\n  + c\n    - d\n- e") == [
             .list([
-                Item(marker: .bullet, level: 0, text: "a"),
-                Item(marker: .bullet, level: 0, text: "b"),
-                Item(marker: .bullet, level: 1, text: "c"),
-                Item(marker: .bullet, level: 2, text: "d"),
-                Item(marker: .bullet, level: 0, text: "e"),
+                Item(marker: .bullet, level: 0, text: "a", line: 0),
+                Item(marker: .bullet, level: 0, text: "b", line: 1),
+                Item(marker: .bullet, level: 1, text: "c", line: 2),
+                Item(marker: .bullet, level: 2, text: "d", line: 3),
+                Item(marker: .bullet, level: 0, text: "e", line: 4),
             ]),
         ])
     }
@@ -48,10 +48,10 @@ struct MarkdownDocumentTests {
     @Test func parsesNumberedAndTaskItems() {
         #expect(blocks("1. one\n2) two\n- [ ] open\n- [X] done") == [
             .list([
-                Item(marker: .number(1), level: 0, text: "one"),
-                Item(marker: .number(2), level: 0, text: "two"),
-                Item(marker: .task(isDone: false), level: 0, text: "open"),
-                Item(marker: .task(isDone: true), level: 0, text: "done"),
+                Item(marker: .number(1), level: 0, text: "one", line: 0),
+                Item(marker: .number(2), level: 0, text: "two", line: 1),
+                Item(marker: .task(isDone: false), level: 0, text: "open", line: 2),
+                Item(marker: .task(isDone: true), level: 0, text: "done", line: 3),
             ]),
         ])
     }
@@ -90,7 +90,7 @@ struct MarkdownDocumentTests {
     @Test func blockStartEndsAParagraph() {
         #expect(blocks("Intro\n- item\n# Title") == [
             .paragraph("Intro"),
-            .list([Item(marker: .bullet, level: 0, text: "item")]),
+            .list([Item(marker: .bullet, level: 0, text: "item", line: 1)]),
             .heading(level: 1, text: "Title"),
         ])
     }

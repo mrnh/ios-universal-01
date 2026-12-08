@@ -19,7 +19,9 @@ final class NotesUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["No Notes"].waitForExistence(timeout: 5))
         attachScreenshot(named: "1 Empty list")
 
-        createNote(title: "Groceries", body: "Things to buy:\n- Milk\n- **Bread**")
+        // The second "- " comes from list continuation.
+        createNote(title: "Groceries", body: "Things to buy:\n- Milk\n**Bread**")
+        XCTAssertEqual(bodyField.value as? String, "Things to buy:\n- Milk\n- **Bread**")
         attachScreenshot(named: "2 Editing")
 
         app.buttons["Done"].tap()
@@ -115,7 +117,105 @@ final class NotesUITests: XCTestCase {
         XCTAssertFalse(app.images["Photo"].waitForExistence(timeout: 2))
     }
 
+    func testCheckboxCanBeToggledInPreview() {
+        createNote(title: "Tasks", body: "- [ ] Milk")
+        app.buttons["Done"].tap()
+
+        let checkbox = app.buttons["task.0"]
+        XCTAssertTrue(checkbox.waitForExistence(timeout: 2))
+        XCTAssertEqual(checkbox.value as? String, "Not done")
+
+        checkbox.tap()
+        XCTAssertEqual(checkbox.value as? String, "Done")
+        sleep(1)
+        attachScreenshot(named: "7 Checked task")
+
+        app.buttons["Edit"].tap()
+        XCTAssertEqual(bodyField.value as? String, "- [x] Milk")
+    }
+
+    func testReturnContinuesAndEndsLists() {
+        createNote(title: "List", body: "")
+        bodyField.tap()
+
+        typeSlowly(["- Milk", "\n", "Bread", "\n", "\n", "After"])
+        XCTAssertEqual(bodyField.value as? String, "- Milk\n- Bread\nAfter")
+
+        typeSlowly(["\n1. One", "\n", "Two"])
+        XCTAssertEqual(bodyField.value as? String, "- Milk\n- Bread\nAfter\n1. One\n2. Two")
+    }
+
+    func testKeyboardToolbarFormatsText() {
+        createNote(title: "Format", body: "Milk")
+
+        XCTAssertTrue(app.buttons["Checklist"].waitForExistence(timeout: 2))
+        attachScreenshot(named: "8 Keyboard toolbar")
+        app.buttons["Checklist"].tap()
+        XCTAssertEqual(bodyField.value as? String, "- [ ] Milk")
+
+        app.buttons["Numbered List"].tap()
+        XCTAssertEqual(bodyField.value as? String, "1. Milk")
+
+        app.buttons["Text Style"].tap()
+        app.buttons["Heading"].tap()
+        XCTAssertEqual(bodyField.value as? String, "## Milk")
+
+        app.buttons["Italic"].tap()
+        XCTAssertEqual(bodyField.value as? String, "## Milk**")
+
+        app.buttons["Done"].tap()
+        XCTAssertFalse(app.buttons["Checklist"].waitForExistence(timeout: 1), "toolbar goes away with the keyboard")
+    }
+
+    func testImageContextMenu() throws {
+        try addPhotoToNewNote()
+
+        let image = app.images["Photo"]
+        image.press(forDuration: 1.2)
+        XCTAssertTrue(app.buttons["Copy"].waitForExistence(timeout: 2))
+        attachScreenshot(named: "9 Image menu")
+        app.buttons["Copy"].tap()
+
+        image.press(forDuration: 1.2)
+        let paste = app.buttons["Paste"]
+        XCTAssertTrue(paste.waitForExistence(timeout: 2))
+        XCTAssertTrue(paste.isEnabled, "the copied image can be pasted")
+        paste.tap()
+        XCTAssertTrue(image.waitForExistence(timeout: 10))
+
+        image.press(forDuration: 1.2)
+        app.buttons["Replace…"].tap()
+        let picker = XCUIApplication(bundleIdentifier: "com.apple.mobileslideshow.photospicker")
+        XCTAssertTrue(picker.images.matching(identifier: "PXGGridLayout-Info").firstMatch.waitForExistence(timeout: 10))
+    }
+
     // MARK: Helpers
+
+    private func typeSlowly(_ chunks: [String]) {
+        for chunk in chunks {
+            bodyField.typeText(chunk)
+            Thread.sleep(forTimeInterval: 0.3)
+        }
+    }
+
+    private var bodyField: XCUIElement {
+        app.textViews["note.body"].exists ? app.textViews["note.body"] : app.textFields["note.body"]
+    }
+
+    private func addPhotoToNewNote() throws {
+        createNote(title: "With photo", body: "")
+        app.buttons["Done"].tap()
+        app.buttons["More"].tap()
+        app.buttons["Add Photo"].tap()
+
+        let picker = XCUIApplication(bundleIdentifier: "com.apple.mobileslideshow.photospicker")
+        let photo = picker.images.matching(identifier: "PXGGridLayout-Info").firstMatch
+        guard photo.waitForExistence(timeout: 10) else {
+            throw XCTSkip("The simulator's photo library is empty.")
+        }
+        photo.tap()
+        XCTAssertTrue(app.images["Photo"].waitForExistence(timeout: 10))
+    }
 
     private var firstCell: XCUIElement {
         app.cells.element(boundBy: 0)
