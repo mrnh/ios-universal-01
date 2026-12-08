@@ -86,25 +86,24 @@ private struct ListItemView: View {
 
     var body: some View {
         if let toggle {
-            // Interactive task: the checkbox is its own button for VoiceOver and UI tests.
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Button(action: toggle) {
+            // Interactive task: the whole row, checkbox and text, is one button.
+            Button(action: toggle) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
                     checkbox
-                        .frame(minWidth: 18, alignment: .trailing)
-                        // A larger tap target than the symbol itself.
-                        .padding(10)
-                        .contentShape(.rect)
-                        .padding(-10)
+                        .font(.title3)
+                        .frame(minWidth: 24)
+                    itemText
+                        .multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
                 }
-                .buttonStyle(.plain)
-                .sensoryFeedback(.selection, trigger: isDone)
-                .accessibilityLabel(Text(MarkdownInline.plainText(from: item.text)))
-                .accessibilityValue(isDone ? Text("Done") : Text("Not done"))
-                .accessibilityIdentifier("task.\(item.line)")
-
-                itemText
-                    .accessibilityHidden(true)
+                .padding(.vertical, 4)
+                .contentShape(.rect)
             }
+            .buttonStyle(.plain)
+            .sensoryFeedback(.selection, trigger: isDone)
+            .accessibilityLabel(Text(MarkdownInline.plainText(from: item.text)))
+            .accessibilityValue(isDone ? Text("Done") : Text("Not done"))
+            .accessibilityIdentifier("task.\(item.line)")
             .padding(.leading, indentation)
         } else {
             HStack(alignment: .firstTextBaseline, spacing: 8) {

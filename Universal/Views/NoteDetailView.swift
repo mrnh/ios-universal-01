@@ -20,6 +20,8 @@ struct NoteDetailView: View {
     @State private var isShowingImageError = false
     @State private var isConfirmingDelete = false
     @State private var isBodyFocused = false
+    @State private var isShowingFullPhoto = false
+    @Namespace private var photoTransition
     @State private var editorController = MarkdownEditorController()
     @State private var hasPasteboardImage = UIPasteboard.general.hasImages
     @FocusState private var isTitleFocused: Bool
@@ -63,6 +65,12 @@ struct NoteDetailView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             // Another app may have copied something in the meantime.
             hasPasteboardImage = UIPasteboard.general.hasImages
+        }
+        .fullScreenCover(isPresented: $isShowingFullPhoto) {
+            if let imageData = note.imageData {
+                PhotoViewer(data: imageData)
+                    .navigationTransition(.zoom(sourceID: "photo", in: photoTransition))
+            }
         }
         .alert("Couldn’t Add Photo", isPresented: $isShowingImageError) {
             Button("OK", role: .cancel) {}
@@ -127,12 +135,27 @@ struct NoteDetailView: View {
 
     @ViewBuilder private var imageSection: some View {
         if isLoadingImage {
-            ProgressView("Adding photo…")
-                .frame(maxWidth: .infinity, minHeight: 160)
-                .background(.fill.tertiary, in: .rect(cornerRadius: 12))
+            ProgressView()
+                .frame(width: 140, height: 140)
+                .background(.fill.tertiary, in: .rect(cornerRadius: 10))
+                .accessibilityLabel(Text("Adding photo"))
         } else if let imageData = note.imageData {
-            NoteImageView(data: imageData)
-                .contextMenu {
+            Button {
+                isTitleFocused = false
+                isBodyFocused = false
+                isShowingFullPhoto = true
+            } label: {
+                // Clipped before framing, so the corners follow the photo, not the frame.
+                NoteImageView(data: imageData)
+                    .clipShape(.rect(cornerRadius: 10))
+                    .matchedTransitionSource(id: "photo", in: photoTransition)
+                    .frame(maxWidth: 200, maxHeight: 140, alignment: .leading)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Photo"))
+            .accessibilityHint(Text("Opens the photo in full screen"))
+            .accessibilityIdentifier("note.photo")
+            .contextMenu {
                     Button("Copy", systemImage: "doc.on.doc") {
                         UIPasteboard.general.setData(imageData, forPasteboardType: UTType.jpeg.identifier)
                     }

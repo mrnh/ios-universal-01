@@ -16,6 +16,9 @@ struct FormattingBar: View {
                     .modifier(BarItem())
             }
             .tint(.primary)
+            // Menus opened near the bottom of the screen list their items in reverse
+            // order by default; keep Title on top and Body at the bottom.
+            .menuOrder(.fixed)
 
             barButton("Bulleted List", systemImage: "list.bullet") {
                 MarkdownEditing.toggleList(.bullet, in: $0, selection: $1)
