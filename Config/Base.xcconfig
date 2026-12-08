@@ -1,0 +1,18 @@
+// Shared build settings for all targets.
+// Per-developer values (such as the signing team) go in Local.xcconfig,
+// which is git-ignored. Copy Local.xcconfig.example to create it.
+
+// Reverse-DNS prefix for all bundle identifiers.
+// It can still change freely until the app is registered with Apple.
+BUNDLE_ID_PREFIX = com.mrnh
+
+MARKETING_VERSION = 0.1.0
+CURRENT_PROJECT_VERSION = 1
+
+IPHONEOS_DEPLOYMENT_TARGET = 26.0
+SWIFT_VERSION = 6.0
+
+CODE_SIGN_STYLE = Automatic
+DEVELOPMENT_TEAM =
+
+#include? "Local.xcconfig"
