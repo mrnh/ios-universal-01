@@ -43,6 +43,16 @@ This runs the unit tests and the UI tests. Add `-only-testing:UniversalTests` fo
 UI tests launch the app with `-ui-testing`, which uses an empty in-memory store (Debug builds only).
 The photo test needs at least one photo in the simulator's library; it is skipped otherwise.
 
+### Install on an iPhone
+
+```bash
+scripts/install-on-iphone.sh
+```
+
+Builds a Release version and installs it on the first connected iPhone (cable or Wi-Fi), without launching it.
+Pass a device UDID to pick a specific one (`xcrun devicectl list devices` lists them).
+It needs `Config/Local.xcconfig` with your team ID, and Xcode signed in to that Apple account.
+
 `DEVELOPER_DIR` is only needed when `xcode-select` points to the Command Line Tools instead of Xcode.
 
 ## Project layout
@@ -56,6 +66,7 @@ The photo test needs at least one photo in the simulator's library; it is skippe
 | `Universal/Support/` | Logging, date labels, preview data |
 | `UniversalTests/` | Unit tests (Swift Testing) |
 | `UniversalUITests/` | UI tests of the main flows (XCTest) |
+| `scripts/` | Helper scripts, such as installing on an iPhone |
 | `Config/Base.xcconfig` | Shared build settings: bundle ID prefix, version, deployment target, Swift version |
 | `Config/Local.xcconfig` | Your own signing team (git-ignored) |
 
