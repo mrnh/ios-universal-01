@@ -1,8 +1,9 @@
-#if DEBUG
 import Foundation
 import SwiftData
 
-/// Sample data for SwiftUI previews. Not part of release builds.
+/// Sample data for SwiftUI previews.
+///
+/// Not limited to Debug builds: Release builds compile the `#Preview` blocks too.
 @MainActor
 enum PreviewData {
     static func container(withSamples: Bool = true) -> ModelContainer {
@@ -35,4 +36,3 @@ enum PreviewData {
         }
     }
 }
-#endif
