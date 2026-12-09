@@ -1,47 +1,89 @@
 import SwiftUI
+import UIKit
 
 /// Renders markdown text with block formatting (headings, lists, quotes, code).
 struct MarkdownView: View {
+    private let markdown: String
     private let document: MarkdownDocument
     private let onToggleTask: ((Int) -> Void)?
+    private let onTapText: ((Int) -> Void)?
 
-    /// - Parameter onToggleTask: Called with the source line index when a task checkbox
-    ///   is tapped. Without it, checkboxes are read-only.
-    init(_ markdown: String, onToggleTask: ((Int) -> Void)? = nil) {
+    /// - Parameters:
+    ///   - onToggleTask: Called with the source line index when a task checkbox
+    ///     is tapped. Without it, checkboxes are read-only.
+    ///   - onTapText: Called with the character offset in `markdown` under a tap on text
+    ///     (links still open). Without it, text is selectable instead.
+    init(_ markdown: String, onToggleTask: ((Int) -> Void)? = nil, onTapText: ((Int) -> Void)? = nil) {
+        self.markdown = markdown
         self.document = MarkdownDocument(parsing: markdown)
         self.onToggleTask = onToggleTask
+        self.onTapText = onTapText
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            ForEach(Array(document.blocks.enumerated()), id: \.offset) { _, block in
-                BlockView(block: block, onToggleTask: onToggleTask)
+        let content = VStack(alignment: .leading, spacing: 12) {
+            ForEach(Array(document.blocks.enumerated()), id: \.offset) { index, block in
+                BlockView(block: block, source: document.sources[index], context: context)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .textSelection(.enabled)
+
+        if onTapText == nil {
+            content.textSelection(.enabled)
+        } else {
+            content
+        }
+    }
+
+    private var context: BlockContext {
+        BlockContext(markdown: markdown, onToggleTask: onToggleTask, onTapText: onTapText)
+    }
+}
+
+/// What every block needs to render and to report taps.
+@MainActor
+private struct BlockContext {
+    let markdown: String
+    let onToggleTask: ((Int) -> Void)?
+    let onTapText: ((Int) -> Void)?
+
+    /// Inline markdown as text; tappable when the view reports taps.
+    @ViewBuilder
+    func text(_ blockText: String, source: MarkdownDocument.TextSource?, font: Font, uiFont: UIFont) -> some View {
+        if let onTapText, let source {
+            let rendered = MarkdownInline.attributedString(from: blockText, sourcePositions: true)
+            TappableText(text: rendered, uiFont: uiFont) { index in
+                onTapText(MarkdownSourceMap.sourceOffset(
+                    renderedIndex: index, rendered: rendered, blockText: blockText, source: source, in: markdown
+                ))
+            }
+            .font(font)
+        } else {
+            Text(MarkdownInline.attributedString(from: blockText))
+                .font(font)
+        }
     }
 }
 
 private struct BlockView: View {
     let block: MarkdownDocument.Block
-    let onToggleTask: ((Int) -> Void)?
+    let source: MarkdownDocument.TextSource?
+    let context: BlockContext
 
     var body: some View {
         switch block {
         case .heading(let level, let text):
-            Text(MarkdownInline.attributedString(from: text))
-                .font(Self.font(forHeadingLevel: level))
+            context.text(text, source: source, font: Self.font(forHeadingLevel: level), uiFont: Self.uiFont(forHeadingLevel: level))
                 .accessibilityAddTraits(.isHeader)
                 .padding(.top, level <= 2 ? 6 : 2)
 
         case .paragraph(let text):
-            Text(MarkdownInline.attributedString(from: text))
+            context.text(text, source: source, font: .body, uiFont: TextHitTester.font(.body))
 
         case .list(let items):
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                    ListItemView(item: item, onToggleTask: onToggleTask)
+                    ListItemView(item: item, context: context)
                 }
             }
 
@@ -50,16 +92,27 @@ private struct BlockView: View {
                 RoundedRectangle(cornerRadius: 1.5)
                     .fill(.tint)
                     .frame(width: 3)
-                Text(MarkdownInline.attributedString(from: text))
+                context.text(text, source: source, font: .body, uiFont: TextHitTester.font(.body))
                     .foregroundStyle(.secondary)
             }
             .fixedSize(horizontal: false, vertical: true)
 
         case .code(_, let text):
             ScrollView(.horizontal) {
-                Text(text)
-                    .font(.callout.monospaced())
-                    .padding(12)
+                Group {
+                    if let onTapText = context.onTapText, let source {
+                        let rendered = AttributedString(text)
+                        TappableText(text: rendered, uiFont: TextHitTester.font(.callout, monospaced: true), wraps: false) { index in
+                            onTapText(MarkdownSourceMap.sourceOffset(
+                                renderedIndex: index, rendered: rendered, blockText: text, source: source, in: context.markdown
+                            ))
+                        }
+                    } else {
+                        Text(text)
+                    }
+                }
+                .font(.callout.monospaced())
+                .padding(12)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(.fill.tertiary, in: .rect(cornerRadius: 10))
@@ -67,6 +120,15 @@ private struct BlockView: View {
         case .thematicBreak:
             Divider()
                 .padding(.vertical, 4)
+        }
+    }
+
+    private static func uiFont(forHeadingLevel level: Int) -> UIFont {
+        switch level {
+        case 1: TextHitTester.font(.title1, bold: true)
+        case 2: TextHitTester.font(.title2, bold: true)
+        case 3: TextHitTester.font(.title3, bold: true)
+        default: TextHitTester.font(.headline)
         }
     }
 
@@ -82,7 +144,9 @@ private struct BlockView: View {
 
 private struct ListItemView: View {
     let item: MarkdownDocument.ListItem
-    let onToggleTask: ((Int) -> Void)?
+    let context: BlockContext
+
+    private var onToggleTask: ((Int) -> Void)? { context.onToggleTask }
 
     var body: some View {
         if let toggle {
@@ -109,7 +173,7 @@ private struct ListItemView: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 marker
                     .frame(minWidth: 18, alignment: .trailing)
-                itemText
+                context.text(item.text, source: item.source, font: .body, uiFont: TextHitTester.font(.body))
             }
             .padding(.leading, indentation)
             .accessibilityElement(children: .combine)

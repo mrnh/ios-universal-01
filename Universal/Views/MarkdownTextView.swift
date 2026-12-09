@@ -6,6 +6,25 @@ import UIKit
 final class MarkdownEditorController {
     fileprivate weak var textView: UITextView?
     fileprivate var onTextChange: ((String) -> Void)?
+    /// Character offset to put the cursor at the next time the text view starts editing.
+    var pendingCursor: Int?
+
+    fileprivate func applyPendingCursor() {
+        guard let textView, let cursor = pendingCursor else { return }
+        pendingCursor = nil
+        let text = textView.text ?? ""
+        textView.selectedRange = NSRange(location: TextOffsets.utf16Offset(ofCharacter: cursor, in: text), length: 0)
+        // The text view does not scroll itself; once the keyboard is up, scroll the
+        // surrounding scroll view so the cursor is visible.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak textView] in
+            guard let textView, let position = textView.selectedTextRange?.start else { return }
+            var scrollView = textView.superview
+            while let view = scrollView, !(view is UIScrollView) { scrollView = view.superview }
+            guard let scrollView = scrollView as? UIScrollView else { return }
+            let caret = textView.caretRect(for: position).insetBy(dx: 0, dy: -24)
+            scrollView.scrollRectToVisible(textView.convert(caret, to: scrollView), animated: true)
+        }
+    }
 
     /// Applies a command to the current text and selection.
     func perform(_ command: (String, Range<Int>) -> TextEdit) {
@@ -84,7 +103,10 @@ struct MarkdownTextView: UIViewRepresentable {
         }
         if isFocused, !textView.isFirstResponder {
             // Becoming first responder during a view update is not allowed.
-            DispatchQueue.main.async { textView.becomeFirstResponder() }
+            DispatchQueue.main.async {
+                textView.becomeFirstResponder()
+                controller.applyPendingCursor()
+            }
         } else if !isFocused, textView.isFirstResponder {
             DispatchQueue.main.async { textView.resignFirstResponder() }
         }

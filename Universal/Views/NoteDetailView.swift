@@ -6,7 +6,9 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// Shows one note, rendered as formatted markdown, and switches to an editor for changes.
+/// Shows one note. While the keyboard is open the note is plain, editable markdown;
+/// when it closes the note turns into formatted markdown. Tapping the formatted text
+/// opens the editor again with the cursor where the tap was.
 struct NoteDetailView: View {
     /// What the photo picker is for.
     private enum PickerTarget: Equatable {
@@ -34,6 +36,9 @@ struct NoteDetailView: View {
     @State private var editorController = MarkdownEditorController()
     @State private var hasPasteboardImage = UIPasteboard.general.hasImages
     @FocusState private var isTitleFocused: Bool
+    @State private var titleSelection: TextSelection?
+    @State private var leaveEditingTask: Task<Void, Never>?
+    @State private var viewportHeight: CGFloat = 0
 
     init(note: Note, onDelete: @escaping () -> Void) {
         self.note = note
@@ -52,9 +57,18 @@ struct NoteDetailView: View {
                 }
             }
             .padding()
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: isEditing ? nil : viewportHeight, alignment: .topLeading)
+            // A tap anywhere that is not text or a control starts editing at the end of the text.
+            .contentShape(.rect)
+            .onTapGesture {
+                if !isEditing { beginEditingBody(at: note.body.count) }
+            }
         }
+        .onGeometryChange(for: CGFloat.self, of: \.size.height) { viewportHeight = $0 }
         .scrollDismissesKeyboard(.interactively)
+        .onChange(of: isTitleFocused || isBodyFocused) { _, focused in
+            keyboardFocusChanged(focused)
+        }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
         // Presented from here rather than as a PhotosPicker inside the menu: a picker
@@ -103,10 +117,12 @@ struct NoteDetailView: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(note.displayTitle)
-                        .font(.largeTitle.bold())
-                        .foregroundStyle(hasTitle ? .primary : .secondary)
-                        .textSelection(.enabled)
+                    TappableText(text: AttributedString(note.displayTitle), uiFont: TextHitTester.font(.largeTitle, bold: true)) { index in
+                        beginEditingTitle(at: index)
+                    }
+                    .font(.largeTitle.bold())
+                    .foregroundStyle(hasTitle ? .primary : .secondary)
+                    .accessibilityIdentifier("note.titleText")
                     Text("Edited \(note.modifiedAt.formatted(date: .abbreviated, time: .shortened))")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -117,12 +133,14 @@ struct NoteDetailView: View {
             }
 
             if note.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Text("No text yet. Tap Edit to start writing.")
+                Text("No text yet. Tap to start writing.")
                     .foregroundStyle(.secondary)
             } else {
                 MarkdownView(note.body) { line in
                     note.setBody(MarkdownEditing.toggleTask(atLine: line, in: note.body))
                     save()
+                } onTapText: { offset in
+                    beginEditingBody(at: offset)
                 }
             }
         }
@@ -131,7 +149,7 @@ struct NoteDetailView: View {
     private var editor: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .top, spacing: 12) {
-                TextField("Title", text: titleBinding)
+                TextField("Title", text: titleBinding, selection: titleSelectionBinding)
                     .font(.largeTitle.bold())
                     .focused($isTitleFocused)
                     .accessibilityIdentifier("note.title")
@@ -238,11 +256,15 @@ struct NoteDetailView: View {
             }
         }
 
-        ToolbarItem(placement: .topBarTrailing) {
-            Button(isEditing ? "Done" : "Edit") {
-                setEditing(!isEditing)
+        if isEditing {
+            ToolbarItem(placement: .topBarTrailing) {
+                // Closes the keyboard, which switches to the formatted view.
+                Button("Done") {
+                    isTitleFocused = false
+                    isBodyFocused = false
+                }
+                .fontWeight(.semibold)
             }
-            .fontWeight(isEditing ? .semibold : .regular)
         }
     }
 
@@ -256,19 +278,63 @@ struct NoteDetailView: View {
         Binding(get: { note.title }, set: { note.setTitle($0) })
     }
 
+    /// Writes only real changes: the field reports its selection on every update, and
+    /// storing an equal value would trigger the next update.
+    private var titleSelectionBinding: Binding<TextSelection?> {
+        Binding(get: { titleSelection }, set: { if $0 != titleSelection { titleSelection = $0 } })
+    }
+
     private var bodyBinding: Binding<String> {
         Binding(get: { note.body }, set: { note.setBody($0) })
     }
 
-    private func setEditing(_ editing: Bool) {
-        withAnimation(.snappy) {
-            isEditing = editing
-        }
-        if editing {
-            isBodyFocused = true
+    /// Opens the editor with the cursor at a character offset in the body.
+    private func beginEditingBody(at offset: Int) {
+        editorController.pendingCursor = offset
+        isEditing = true
+        isBodyFocused = true
+    }
+
+    /// Opens the editor with the cursor at a character offset in the displayed title.
+    private func beginEditingTitle(at displayedIndex: Int) {
+        let title = note.title
+        if hasTitle {
+            // The displayed title is trimmed; skip the leading whitespace it lost.
+            let leading = title.prefix { $0.isWhitespace }.count
+            let offset = min(leading + displayedIndex, title.count)
+            let selection = TextSelection(insertionPoint: title.index(title.startIndex, offsetBy: offset))
+            isEditing = true
+            // The text field only exists once the editor is shown, and it moves the cursor
+            // to the end when it gains focus, so the selection is set after that.
+            Task { @MainActor in
+                await Task.yield()
+                isTitleFocused = true
+                try? await Task.sleep(for: .milliseconds(100))
+                titleSelection = selection
+            }
         } else {
-            isTitleFocused = false
-            isBodyFocused = false
+            isEditing = true
+            Task { @MainActor in
+                await Task.yield()
+                isTitleFocused = true
+            }
+        }
+    }
+
+    /// The keyboard decides the mode: editing while it is open, formatted once it closes.
+    private func keyboardFocusChanged(_ focused: Bool) {
+        leaveEditingTask?.cancel()
+        if focused {
+            isEditing = true
+            return
+        }
+        // Moving focus from the title to the body briefly leaves both unfocused.
+        leaveEditingTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled, !isTitleFocused, !isBodyFocused else { return }
+            withAnimation(.snappy) {
+                isEditing = false
+            }
             save()
         }
     }

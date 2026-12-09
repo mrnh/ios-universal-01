@@ -3,10 +3,13 @@ import Foundation
 /// Inline markdown (bold, italic, code, links, strikethrough) inside a single block.
 enum MarkdownInline {
     /// Parses inline markdown. Falls back to the plain text if parsing fails.
-    static func attributedString(from markdown: String) -> AttributedString {
+    /// - Parameter sourcePositions: Marks each run with where it came from in `markdown`,
+    ///   which `MarkdownSourceMap` uses to trace taps back to the text.
+    static func attributedString(from markdown: String, sourcePositions: Bool = false) -> AttributedString {
         let options = AttributedString.MarkdownParsingOptions(
             interpretedSyntax: .inlineOnlyPreservingWhitespace,
-            failurePolicy: .returnPartiallyParsedIfPossible
+            failurePolicy: .returnPartiallyParsedIfPossible,
+            appliesSourcePositionAttributes: sourcePositions
         )
         return (try? AttributedString(markdown: markdown, options: options)) ?? AttributedString(markdown)
     }

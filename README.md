@@ -12,6 +12,7 @@ An iPhone notes app built with SwiftUI and SwiftData. Widgets (WidgetKit) will f
 - While editing, a bar above the keyboard formats text: text style (title, heading, subheading, body),
   bulleted, numbered and checklist items, bold and italic.
 - Pressing Return in a list item continues the list; on an empty item it ends the list.
+- While the keyboard is open the note is plain markdown; when it closes the note turns into formatted text. Tap the formatted text to edit it again, with the cursor where you tapped. Links, checkboxes and photos keep working in the formatted view.
 - Photos sit in a small stack next to the title, with a counter. Flick the stack sideways to bring another photo on top; tap it for a full-screen view (swipe between photos, pinch or double-tap to zoom, swipe down to close).
   Long-press the top photo to make it the title image (shown first and in the list), copy it, paste an image over it, replace it, add photos or remove it.
 
