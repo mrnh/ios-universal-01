@@ -272,25 +272,51 @@ private struct TableBlockView: View {
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
     }
 
+    /// Cell padding and the limits for a column's width. Longer text wraps.
+    private static let cellPadding = EdgeInsets(top: 8, leading: 10, bottom: 8, trailing: 10)
+    private static let minColumnWidth: CGFloat = 72
+    private static let maxColumnWidth: CGFloat = 220
+
+    /// Rows of cells with a fixed width per column: as wide as the column's widest
+    /// content, within the limits. (A `Grid` with stretching cells would give every
+    /// column the same width, so one long cell would widen them all.)
     private var grid: some View {
-        Grid(horizontalSpacing: 0, verticalSpacing: 0) {
-            GridRow {
-                ForEach(Array(table.header.enumerated()), id: \.offset) { column, cell in
-                    cellView(cell, row: 0, column: column)
-                        .background(.fill.tertiary)
-                }
-            }
-            ForEach(Array(table.rows.enumerated()), id: \.offset) { index, row in
-                GridRow {
-                    ForEach(Array(row.enumerated()), id: \.offset) { column, cell in
-                        cellView(cell, row: index + 1, column: column)
-                    }
-                }
+        let widths = columnWidths
+        return VStack(spacing: 0) {
+            row(table.header, index: 0, widths: widths)
+                .background(.fill.tertiary)
+            ForEach(Array(table.rows.enumerated()), id: \.offset) { index, cells in
+                row(cells, index: index + 1, widths: widths)
             }
         }
         .clipShape(.rect(cornerRadius: 8))
         .overlay {
             RoundedRectangle(cornerRadius: 8).strokeBorder(.separator)
+        }
+    }
+
+    private func row(_ cells: [MarkdownDocument.Table.Cell], index: Int, widths: [CGFloat]) -> some View {
+        HStack(spacing: 0) {
+            ForEach(Array(cells.enumerated()), id: \.offset) { column, cell in
+                cellView(cell, row: index, column: column)
+                    .frame(width: widths[min(column, widths.count - 1)])
+            }
+        }
+        // Every cell in a row as tall as the tallest one.
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var columnWidths: [CGFloat] {
+        let padding = Self.cellPadding.leading + Self.cellPadding.trailing
+        return table.header.indices.map { column in
+            let cells = [(table.header[column], true)] + table.rows.map { ($0[column], false) }
+            let widest = cells.map { cell, isHeader in
+                TextHitTester.idealWidth(
+                    of: MarkdownInline.attributedString(from: cell.text),
+                    font: TextHitTester.font(.body, bold: isHeader)
+                )
+            }.max() ?? 0
+            return min(max(widest + padding, Self.minColumnWidth), Self.maxColumnWidth)
         }
     }
 
@@ -300,7 +326,7 @@ private struct TableBlockView: View {
         return Group {
             if let onTapText = context.onTapText {
                 let rendered = MarkdownInline.attributedString(from: cell.text, sourcePositions: true)
-                TappableText(text: rendered, uiFont: TextHitTester.font(.body, bold: isHeader), wraps: false) { index in
+                TappableText(text: rendered, uiFont: TextHitTester.font(.body, bold: isHeader)) { index in
                     onTapText(MarkdownSourceMap.sourceOffset(
                         renderedIndex: index, rendered: rendered, blockText: cell.text, source: cell.source, in: context.markdown
                     ))
@@ -310,9 +336,9 @@ private struct TableBlockView: View {
             }
         }
         .font(isHeader ? .body.bold() : .body)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .frame(minWidth: 72, maxWidth: .infinity, minHeight: 40, maxHeight: .infinity, alignment: alignment)
+        .multilineTextAlignment(textAlignment(of: column))
+        .padding(Self.cellPadding)
+        .frame(maxWidth: .infinity, minHeight: 40, maxHeight: .infinity, alignment: alignment)
         .border(.separator, width: 0.5)
         .contentShape(.rect)
         .onTapGesture {
@@ -335,11 +361,20 @@ private struct TableBlockView: View {
         .accessibilityIdentifier("table.cell.\(row).\(column)")
     }
 
-    private func alignment(of column: Int) -> Alignment {
+    private func textAlignment(of column: Int) -> TextAlignment {
         switch table.alignments.indices.contains(column) ? table.alignments[column] : .leading {
         case .leading: .leading
         case .center: .center
         case .trailing: .trailing
+        }
+    }
+
+    /// Cell content sits at the top, so short cells line up with the first line of wrapped ones.
+    private func alignment(of column: Int) -> Alignment {
+        switch table.alignments.indices.contains(column) ? table.alignments[column] : .leading {
+        case .leading: .topLeading
+        case .center: .top
+        case .trailing: .topTrailing
         }
     }
 
