@@ -1,6 +1,6 @@
 # Universal
 
-An iPhone notes app built with SwiftUI and SwiftData. Widgets (WidgetKit) will follow.
+An iPhone notes app built with SwiftUI and SwiftData, with a home screen widget (WidgetKit).
 
 ## Features
 
@@ -17,6 +17,7 @@ An iPhone notes app built with SwiftUI and SwiftData. Widgets (WidgetKit) will f
 - Tables: the table button above the keyboard adds a 2×2 table. In the formatted view, "+" buttons on the right and at the bottom add a column or a row; long-press a cell to delete its row or column.
 - Photos sit in a small stack next to the title, with a counter. Flick the stack sideways to bring another photo on top; tap it for a full-screen view (swipe between photos, pinch or double-tap to zoom, swipe down to close).
   Long-press the top photo to make it the title image (shown first and in the list), copy it, paste an image over it, replace it, add photos or remove it.
+- Home screen widget: a small or medium card with a short static text. Long-press the home screen, tap Edit > Add Widget and search for Universal-01.
 
 Supported Markdown: headings, paragraphs, **bold**, *italic*, `code`, ~~strikethrough~~, links,
 bullet and numbered lists (nested), task lists (`- [ ]`, `- [x]`), quotes, code blocks and dividers.
@@ -73,6 +74,7 @@ It needs `Config/Local.xcconfig` with your team ID, and Xcode signed in to that 
 | `Universal/Markdown/` | Markdown block parser and its SwiftUI renderer |
 | `Universal/Views/` | Overview list and note detail screens |
 | `Universal/Support/` | Logging, date labels, preview data |
+| `UniversalWidget/` | Home screen widget extension (WidgetKit), its bundle ID ends in `.widget` |
 | `UniversalTests/` | Unit tests (Swift Testing) |
 | `UniversalUITests/` | UI tests of the main flows (XCTest) |
 | `scripts/` | Helper scripts, such as installing on an iPhone |
@@ -84,4 +86,4 @@ The source folders are synchronized with Xcode, so new files added on disk appea
 ## Versioning and identifiers
 
 - Version and build number live in `Config/Base.xcconfig` (`MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`).
-- Bundle ID: `com.mrnh.universal01` (tests: `com.mrnh.universal01.tests`). It can still change until the app is registered with Apple.
+- Bundle ID: `com.mrnh.universal01` (widget: `com.mrnh.universal01.widget`, tests: `com.mrnh.universal01.tests`). It can still change until the app is registered with Apple.

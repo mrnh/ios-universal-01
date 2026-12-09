@@ -6,7 +6,18 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		0B0000000000000000000010 /* UniversalWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 0B0000000000000000000001 /* UniversalWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
+		0B0000000000000000000011 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0A0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0B0000000000000000000003;
+			remoteInfo = UniversalWidget;
+		};
 		0A0000000000000000000012 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 0A0000000000000000000001 /* Project object */;
@@ -23,7 +34,22 @@
 		};
 /* End PBXContainerItemProxy section */
 
+/* Begin PBXCopyFilesBuildPhase section */
+		0B0000000000000000000013 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				0B0000000000000000000010 /* UniversalWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		0B0000000000000000000001 /* UniversalWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = UniversalWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		0A0000000000000000000005 /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
 		0A000000000000000000001D /* Local.xcconfig.example */ = {isa = PBXFileReference; lastKnownFileType = text; path = Local.xcconfig.example; sourceTree = "<group>"; };
 		0A0000000000000000000006 /* Universal.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Universal.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -31,7 +57,25 @@
 		0A000000000000000000001F /* UniversalUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = UniversalUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		0B0000000000000000000014 /* Exceptions for "UniversalWidget" folder in "UniversalWidget" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 0B0000000000000000000003 /* UniversalWidget */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		0B0000000000000000000002 /* UniversalWidget */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				0B0000000000000000000014 /* Exceptions for "UniversalWidget" folder in "UniversalWidget" target */,
+			);
+			path = UniversalWidget;
+			sourceTree = "<group>";
+		};
 		0A0000000000000000000008 /* Universal */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Universal;
@@ -50,6 +94,13 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		0B0000000000000000000005 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		0A000000000000000000000D /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -80,6 +131,7 @@
 				0A0000000000000000000008 /* Universal */,
 				0A0000000000000000000009 /* UniversalTests */,
 				0A0000000000000000000020 /* UniversalUITests */,
+				0B0000000000000000000002 /* UniversalWidget */,
 				0A0000000000000000000004 /* Config */,
 				0A0000000000000000000003 /* Products */,
 			);
@@ -91,6 +143,7 @@
 				0A0000000000000000000006 /* Universal.app */,
 				0A0000000000000000000007 /* UniversalTests.xctest */,
 				0A000000000000000000001F /* UniversalUITests.xctest */,
+				0B0000000000000000000001 /* UniversalWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -114,10 +167,12 @@
 				0A000000000000000000000C /* Sources */,
 				0A000000000000000000000D /* Frameworks */,
 				0A000000000000000000000E /* Resources */,
+				0B0000000000000000000013 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				0B0000000000000000000012 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				0A0000000000000000000008 /* Universal */,
@@ -175,6 +230,28 @@
 			productReference = 0A000000000000000000001F /* UniversalUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		0B0000000000000000000003 /* UniversalWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0B0000000000000000000009 /* Build configuration list for PBXNativeTarget "UniversalWidget" */;
+			buildPhases = (
+				0B0000000000000000000004 /* Sources */,
+				0B0000000000000000000005 /* Frameworks */,
+				0B0000000000000000000006 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				0B0000000000000000000002 /* UniversalWidget */,
+			);
+			name = UniversalWidget;
+			packageProductDependencies = (
+			);
+			productName = UniversalWidget;
+			productReference = 0B0000000000000000000001 /* UniversalWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -196,6 +273,9 @@
 						CreatedOnToolsVersion = 27.2;
 						TestTargetID = 0A000000000000000000000A;
 					};
+					0B0000000000000000000003 = {
+						CreatedOnToolsVersion = 27.2;
+					};
 				};
 			};
 			buildConfigurationList = 0A0000000000000000000014 /* Build configuration list for PBXProject "Universal" */;
@@ -215,11 +295,19 @@
 				0A000000000000000000000A /* Universal */,
 				0A000000000000000000000B /* UniversalTests */,
 				0A0000000000000000000022 /* UniversalUITests */,
+				0B0000000000000000000003 /* UniversalWidget */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		0B0000000000000000000006 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		0A000000000000000000000E /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -244,6 +332,13 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		0B0000000000000000000004 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		0A000000000000000000000C /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -268,6 +363,11 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		0B0000000000000000000012 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 0B0000000000000000000003 /* UniversalWidget */;
+			targetProxy = 0B0000000000000000000011 /* PBXContainerItemProxy */;
+		};
 		0A0000000000000000000013 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 0A000000000000000000000A /* Universal */;
@@ -440,6 +540,44 @@
 			};
 			name = Release;
 		};
+		0B0000000000000000000007 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = UniversalWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Universal-01";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).universal01.widget";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		0B0000000000000000000008 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = UniversalWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Universal-01";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).universal01.widget";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -475,6 +613,15 @@
 			buildConfigurations = (
 				0A0000000000000000000027 /* Debug */,
 				0A0000000000000000000028 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		0B0000000000000000000009 /* Build configuration list for PBXNativeTarget "UniversalWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0B0000000000000000000007 /* Debug */,
+				0B0000000000000000000008 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
