@@ -35,6 +35,13 @@ struct FormattingBar: View {
             barButton("Italic", systemImage: "italic") {
                 MarkdownEditing.toggleWrap("*", in: $0, selection: $1)
             }
+            Button {
+                controller.requestLink()
+            } label: {
+                Label("Link", systemImage: "link")
+                    .modifier(BarItem())
+            }
+            .buttonStyle(.plain)
             barButton("Table", systemImage: "tablecells") {
                 MarkdownTableEditing.insertTable(in: $0, selection: $1)
             }

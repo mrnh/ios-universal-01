@@ -40,6 +40,17 @@ struct NoteDetailView: View {
     @State private var leaveEditingTask: Task<Void, Never>?
     @State private var viewportHeight: CGFloat = 0
 
+    /// What the link dialog is for.
+    private enum LinkTarget {
+        /// A new link in place of this selection of the body.
+        case insert(Range<Int>)
+        case edit(MarkdownLinks.Link)
+    }
+    @State private var linkTarget: LinkTarget?
+    @State private var isShowingLinkDialog = false
+    @State private var linkURL = ""
+    @State private var linkText = ""
+
     init(note: Note, onDelete: @escaping () -> Void) {
         self.note = note
         self.onDelete = onDelete
@@ -99,6 +110,26 @@ struct NoteDetailView: View {
             PhotoViewer(photos: note.orderedPhotos.map(\.imageData), index: $topPhotoIndex)
                 .navigationTransition(.zoom(sourceID: "photo", in: photoTransition))
         }
+        .sheet(isPresented: $isShowingLinkDialog, onDismiss: finishLinkDialog) {
+            if case .edit(let link) = linkTarget {
+                LinkEditorSheet(mode: .edit, url: linkURL, text: linkText) { url, text in
+                    note.setBody(MarkdownLinks.replace(link, text: text, url: url, in: note.body))
+                    save()
+                } onRemove: {
+                    note.setBody(MarkdownLinks.remove(link, in: note.body))
+                    save()
+                }
+            } else {
+                LinkEditorSheet(mode: .add, url: linkURL, text: linkText) { url, text in
+                    insertLink(url: url, text: text)
+                }
+            }
+        }
+        .onAppear {
+            editorController.onRequestLink = { text, selection in
+                showLinkDialog(insertingAt: selection, in: text)
+            }
+        }
         .alert("Couldn’t Add Photo", isPresented: $isShowingImageError) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -146,6 +177,8 @@ struct NoteDetailView: View {
                         note.setBody(MarkdownTableEditing.apply(action, toTableAt: line, in: note.body))
                     }
                     save()
+                } onEditLink: { offset in
+                    showLinkDialog(editingLinkAt: offset)
                 }
             }
         }
@@ -326,6 +359,52 @@ struct NoteDetailView: View {
         }
     }
 
+    // MARK: Links
+
+    private func showLinkDialog(insertingAt selection: Range<Int>, in text: String) {
+        let characters = Array(text)
+        let lower = min(selection.lowerBound, characters.count)
+        let upper = min(selection.upperBound, characters.count)
+        let selected = String(characters[lower..<upper])
+        // A selected address goes into the URL field, other selected words become the text.
+        if selected.range(of: #"^(https?://|www\.)\S+$"#, options: .regularExpression) != nil {
+            linkURL = selected
+            linkText = ""
+        } else {
+            linkURL = ""
+            linkText = selected
+        }
+        linkTarget = .insert(lower..<upper)
+        isShowingLinkDialog = true
+    }
+
+    private func showLinkDialog(editingLinkAt offset: Int) {
+        guard let link = MarkdownLinks.link(at: offset, in: note.body) else { return }
+        linkURL = link.url
+        linkText = link.text == link.url ? "" : MarkdownLinks.displayText(link.text)
+        linkTarget = .edit(link)
+        isShowingLinkDialog = true
+    }
+
+    private func insertLink(url: String, text: String) {
+        guard case .insert(let selection) = linkTarget else { return }
+        let edit = MarkdownLinks.insertLink(text: text, url: url, in: note.body, selection: selection)
+        note.setBody(edit.text)
+        // The text view is not editing while the sheet is up; hand it the new text.
+        editorController.setText(edit.text, cursor: edit.selection.lowerBound)
+    }
+
+    /// Back to typing after adding a link from the keyboard bar.
+    private func finishLinkDialog() {
+        if case .insert(let selection) = linkTarget {
+            if editorController.pendingCursor == nil {
+                editorController.pendingCursor = selection.upperBound
+            }
+            isBodyFocused = true
+        }
+        linkTarget = nil
+    }
+
     /// The keyboard decides the mode: editing while it is open, formatted once it closes.
     private func keyboardFocusChanged(_ focused: Bool) {
         leaveEditingTask?.cancel()
@@ -333,6 +412,8 @@ struct NoteDetailView: View {
             isEditing = true
             return
         }
+        // The link dialog takes the keyboard for a moment; stay in the editor.
+        guard !isShowingLinkDialog else { return }
         // Moving focus from the title to the body briefly leaves both unfocused.
         leaveEditingTask = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(250))

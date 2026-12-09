@@ -358,6 +358,45 @@ final class NotesUITests: XCTestCase {
         XCTAssertEqual(cell(row: 0, column: 1).frame.width, long.frame.width, accuracy: 1, "columns line up")
     }
 
+    func testAddAndEditLink() {
+        createNote(title: "Links", body: "Visit ")
+
+        // Add a link from the keyboard bar.
+        app.buttons["Link"].tap()
+        let url = app.textFields["link.url"]
+        XCTAssertTrue(url.waitForExistence(timeout: 2))
+        XCTAssertFalse(app.buttons["Add"].isEnabled, "nothing to add without an address")
+        url.typeText("apple.com")
+        app.textFields["link.text"].tap()
+        app.textFields["link.text"].typeText("Apple")
+        attachScreenshot(named: "18 Add link")
+        app.buttons["Add"].tap()
+        XCTAssertTrue(bodyField.waitForExistence(timeout: 2))
+        expect(bodyField, value: "Visit [Apple](https://apple.com)", timeout: 3)
+        bodyField.typeText(" today")
+        XCTAssertEqual(bodyField.value as? String, "Visit [Apple](https://apple.com) today", "typing goes on after the link")
+
+        // Long-press the link in the formatted view to edit it.
+        app.buttons["Done"].tap()
+        let paragraph = app.staticTexts["Visit Apple today"]
+        XCTAssertTrue(paragraph.waitForExistence(timeout: 2))
+        paragraph.press(forDuration: 1.2)
+        XCTAssertTrue(app.buttons["Edit URL"].waitForExistence(timeout: 2))
+        attachScreenshot(named: "19 Edit URL menu")
+        app.buttons["Edit URL"].tap()
+
+        let editURL = app.textFields["link.url"]
+        XCTAssertTrue(editURL.waitForExistence(timeout: 2))
+        XCTAssertEqual(editURL.value as? String, "https://apple.com")
+        let editText = app.textFields["link.text"]
+        XCTAssertEqual(editText.value as? String, "Apple")
+        XCTAssertTrue(app.buttons["Remove Link"].exists)
+        editText.tap()
+        editText.typeText(" Inc")
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.staticTexts["Visit Apple Inc today"].waitForExistence(timeout: 2))
+    }
+
     // MARK: Helpers
 
     private func cell(row: Int, column: Int) -> XCUIElement {

@@ -8,6 +8,24 @@ final class MarkdownEditorController {
     fileprivate var onTextChange: ((String) -> Void)?
     /// Character offset to put the cursor at the next time the text view starts editing.
     var pendingCursor: Int?
+    /// Called with the text and the selection when the user asks to add a link.
+    var onRequestLink: ((String, Range<Int>) -> Void)?
+
+    /// Replaces the whole text while the text view is not editing, for changes made
+    /// elsewhere (such as in a dialog), and places the cursor for the next edit.
+    func setText(_ text: String, cursor: Int) {
+        pendingCursor = cursor
+        guard let textView, textView.text != text else { return }
+        textView.text = text
+        onTextChange?(text)
+    }
+
+    /// Asks the owner to show the link dialog for the current selection.
+    func requestLink() {
+        guard let textView else { return }
+        let text = textView.text ?? ""
+        onRequestLink?(text, TextOffsets.characterRange(textView.selectedRange, in: text))
+    }
 
     fileprivate func applyPendingCursor() {
         guard let textView, let cursor = pendingCursor else { return }
@@ -148,6 +166,7 @@ struct MarkdownTextView: UIViewRepresentable {
         }
 
         func textDidChange(_ text: String) {
+            placeholderLabel.isHidden = !text.isEmpty
             placeholderLabel.isHidden = !text.isEmpty
             if parent.text != text {
                 parent.text = text
