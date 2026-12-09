@@ -47,6 +47,8 @@ struct NoteDetailView: View {
         case edit(MarkdownLinks.Link)
     }
     @State private var linkTarget: LinkTarget?
+    /// Whether the link dialog was opened while typing, so typing resumes afterwards.
+    @State private var isLinkDialogFromEditor = false
     @State private var isShowingLinkDialog = false
     @State private var linkURL = ""
     @State private var linkText = ""
@@ -113,11 +115,9 @@ struct NoteDetailView: View {
         .sheet(isPresented: $isShowingLinkDialog, onDismiss: finishLinkDialog) {
             if case .edit(let link) = linkTarget {
                 LinkEditorSheet(mode: .edit, url: linkURL, text: linkText) { url, text in
-                    note.setBody(MarkdownLinks.replace(link, text: text, url: url, in: note.body))
-                    save()
+                    updateBody(MarkdownLinks.replace(link, text: text, url: url, in: note.body), after: link)
                 } onRemove: {
-                    note.setBody(MarkdownLinks.remove(link, in: note.body))
-                    save()
+                    updateBody(MarkdownLinks.remove(link, in: note.body), after: link)
                 }
             } else {
                 LinkEditorSheet(mode: .add, url: linkURL, text: linkText) { url, text in
@@ -127,7 +127,12 @@ struct NoteDetailView: View {
         }
         .onAppear {
             editorController.onRequestLink = { text, selection in
+                isLinkDialogFromEditor = true
                 showLinkDialog(insertingAt: selection, in: text)
+            }
+            editorController.onEditLink = { offset in
+                isLinkDialogFromEditor = true
+                showLinkDialog(editingLinkAt: offset)
             }
         }
         .alert("Couldn’t Add Photo", isPresented: $isShowingImageError) {
@@ -394,14 +399,29 @@ struct NoteDetailView: View {
         editorController.setText(edit.text, cursor: edit.selection.lowerBound)
     }
 
-    /// Back to typing after adding a link from the keyboard bar.
+    /// Saves a changed link; while typing, the cursor goes after it.
+    private func updateBody(_ body: String, after link: MarkdownLinks.Link) {
+        let cursor = link.range.upperBound + body.count - note.body.count
+        note.setBody(body)
+        save()
+        if isLinkDialogFromEditor {
+            editorController.setText(body, cursor: cursor)
+        }
+    }
+
+    /// Back to typing after a link dialog opened from the editor.
     private func finishLinkDialog() {
-        if case .insert(let selection) = linkTarget {
+        if isLinkDialogFromEditor {
             if editorController.pendingCursor == nil {
-                editorController.pendingCursor = selection.upperBound
+                switch linkTarget {
+                case .insert(let selection): editorController.pendingCursor = selection.upperBound
+                case .edit(let link): editorController.pendingCursor = link.range.upperBound
+                case nil: break
+                }
             }
             isBodyFocused = true
         }
+        isLinkDialogFromEditor = false
         linkTarget = nil
     }
 

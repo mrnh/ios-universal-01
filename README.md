@@ -13,6 +13,7 @@ An iPhone notes app built with SwiftUI and SwiftData, with a home screen widget 
   bulleted, numbered and checklist items, bold and italic.
 - Pressing Return in a list item continues the list; on an empty item it ends the list.
 - While the keyboard is open the note is plain markdown; when it closes the note turns into formatted text. Tap the formatted text to edit it again, with the cursor where you tapped. Links, checkboxes and photos keep working in the formatted view.
+- Formatting while typing: Markdown is formatted as you type and its symbols are hidden ("# " makes a heading, "**" adds its closing pair and types bold). Press delete at the start of formatted text to see and edit its symbols. The formatting bar highlights the formatting at the cursor; tapping a highlighted button removes it.
 - Links: the link button above the keyboard asks for an address and the text to show. In the formatted view, long-press a link and choose Edit URL to change or remove it.
 - Tables: the table button above the keyboard adds a 2×2 table. In the formatted view, "+" buttons on the right and at the bottom add a column or a row; long-press a cell to delete its row or column.
 - Photos sit in a small stack next to the title, with a counter. Flick the stack sideways to bring another photo on top; tap it for a full-screen view (swipe between photos, pinch or double-tap to zoom, swipe down to close).

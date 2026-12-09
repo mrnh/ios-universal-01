@@ -397,6 +397,34 @@ final class NotesUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Visit Apple Inc today"].waitForExistence(timeout: 2))
     }
 
+    func testFormatsWhileTyping() {
+        createNote(title: "Live", body: "")
+        bodyField.tap()
+
+        // The text stays markdown; what shows is formatted.
+        typeSlowly(["# Big", "\n", "Some ", "**"])
+        XCTAssertEqual(bodyField.value as? String, "# Big\nSome ****", "closing stars are added")
+        XCTAssertTrue(app.buttons["Bold"].isSelected, "the bar shows bold at the cursor")
+        typeSlowly(["bold", "**", " plain"])
+        XCTAssertEqual(bodyField.value as? String, "# Big\nSome **bold** plain", "typing the closing stars steps over them")
+        XCTAssertFalse(app.buttons["Bold"].isSelected)
+
+        // Delete right after bold text removes its last letter, not a hidden star.
+        typeSlowly([String(repeating: XCUIKeyboardKey.delete.rawValue, count: 7)])
+        XCTAssertEqual(bodyField.value as? String, "# Big\nSome **bol**")
+        // Lit Bold at the end of bold text steps out of it.
+        app.buttons["Bold"].tap()
+        typeSlowly([" end", "\n", "- [ ] Task", "\n", "\n", "> Quote *it* and [link](https://apple.com)"])
+        XCTAssertEqual(
+            bodyField.value as? String,
+            "# Big\nSome **bol** end\n- [ ] Task\n> Quote *it* and [link](https://apple.com)"
+        )
+        attachScreenshot(named: "20 Formatting while typing")
+        app.textViews["note.body"].coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.02)).tap()
+        Thread.sleep(forTimeInterval: 1)
+        attachScreenshot(named: "21 Cursor on heading")
+    }
+
     // MARK: Helpers
 
     private func cell(row: Int, column: Int) -> XCUIElement {
