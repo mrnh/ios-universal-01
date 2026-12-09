@@ -30,8 +30,8 @@ protocol CalendarProvider: AnyObject {
     var authorization: CalendarAuthorization { get }
     /// Shows the system permission prompt (only the first time) and returns whether access was granted.
     func requestFullAccess() async throws -> Bool
-    /// Events that end after `now`, soonest first, at most `limit`.
-    func upcomingEvents(after now: Date, limit: Int) -> [CalendarEvent]
+    /// Every event that overlaps the range `start..<end`, from all calendars.
+    func events(from start: Date, to end: Date) -> [CalendarEvent]
     /// Calls `handler` whenever the calendar database changes.
     func observeChanges(_ handler: @escaping @MainActor () -> Void)
 }
@@ -41,9 +41,6 @@ protocol CalendarProvider: AnyObject {
 final class EventKitCalendarProvider: CalendarProvider {
     private let store = EKEventStore()
     private var changeObserver: (any NSObjectProtocol)?
-
-    /// Search windows tried in order until enough events turn up, to keep the usual search short.
-    private static let searchWindowsInDays = [14, 90, 365]
 
     var authorization: CalendarAuthorization {
         CalendarAuthorization(EKEventStore.authorizationStatus(for: .event))
@@ -61,17 +58,11 @@ final class EventKitCalendarProvider: CalendarProvider {
         }
     }
 
-    func upcomingEvents(after now: Date, limit: Int) -> [CalendarEvent] {
-        guard authorization == .fullAccess else { return [] }
-        var found: [CalendarEvent] = []
-        for days in Self.searchWindowsInDays {
-            guard let end = Calendar.current.date(byAdding: .day, value: days, to: now) else { continue }
-            // nil calendars = all calendars the user has, from every account.
-            let predicate = store.predicateForEvents(withStart: now, end: end, calendars: nil)
-            found = store.events(matching: predicate).map(CalendarEvent.init(event:))
-            if found.count(where: { $0.end > now }) >= limit { break }
-        }
-        return CalendarEvent.upcoming(found, after: now, limit: limit)
+    func events(from start: Date, to end: Date) -> [CalendarEvent] {
+        guard authorization == .fullAccess, start < end else { return [] }
+        // nil calendars = all calendars the user has, from every account.
+        let predicate = store.predicateForEvents(withStart: start, end: end, calendars: nil)
+        return store.events(matching: predicate).map(CalendarEvent.init(event:))
     }
 
     func observeChanges(_ handler: @escaping @MainActor () -> Void) {

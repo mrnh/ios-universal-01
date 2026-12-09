@@ -15,28 +15,49 @@ final class CalendarUITests: XCTestCase {
         let tab = app.tabBars.buttons["Calendar"]
         XCTAssertTrue(tab.waitForExistence(timeout: 5))
         tab.tap()
-        XCTAssertTrue(app.navigationBars["Calendar"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 2))
+        XCTAssertTrue(tab.isSelected)
         return app
     }
 
-    func testListsNextThreeEventsAndOpensDetails() {
+    func testWeekGridShowsEventsAndOpensDetails() {
         let app = launch(sample: "fullAccess")
 
-        XCTAssertTrue(app.buttons["calendar.event.0"].waitForExistence(timeout: 2))
-        XCTAssertTrue(app.buttons["calendar.event.2"].exists)
-        XCTAssertFalse(app.buttons["calendar.event.3"].exists, "only three events are listed")
-        XCTAssertTrue(app.staticTexts["Team Offsite"].exists)
-        XCTAssertTrue(app.staticTexts["Book Club"].exists)
-        XCTAssertFalse(app.staticTexts["Flight to Lisbon"].exists)
-        attach(app, "Events")
+        XCTAssertTrue(app.buttons["week.event.book-3"].waitForExistence(timeout: 2), "timed event in its day column")
+        XCTAssertTrue(app.buttons["week.allDay.offsite"].exists, "all-day bar")
+        XCTAssertTrue(app.buttons["week.event.party-4"].exists && app.buttons["week.event.party-5"].exists,
+                      "an event over midnight shows on both days")
+        XCTAssertTrue(app.buttons["week.event.market-6"].exists, "all seven days are on screen")
+        assertOnScreen(app.buttons["week.event.market-6"], in: app)
+        assertOnScreen(app.buttons["week.event.party-5"], in: app)
+        XCTAssertFalse(app.buttons["week.today"].exists, "no Today button on the current week")
+        attach(app, "Week")
 
-        app.buttons["calendar.event.2"].tap()
+        app.buttons["week.event.book-3"].tap()
         XCTAssertTrue(app.staticTexts["calendar.detail.title"].waitForExistence(timeout: 2))
         XCTAssertEqual(app.staticTexts["calendar.detail.title"].label, "Book Club")
         XCTAssertTrue(hasText("Friends", in: app), "calendar name")
         XCTAssertTrue(hasText("Chapter 4 to 7.", in: app), "notes")
         XCTAssertTrue(hasText("Alex", in: app), "organizer")
         attach(app, "Details")
+    }
+
+    func testSwitchingWeeks() {
+        let app = launch(sample: "fullAccess")
+        XCTAssertTrue(app.buttons["week.event.book-3"].waitForExistence(timeout: 2))
+
+        app.buttons["week.next"].tap()
+        XCTAssertTrue(app.buttons["week.today"].waitForExistence(timeout: 2))
+        XCTAssertFalse(app.buttons["week.event.book-3"].exists, "next week has no sample events")
+        attach(app, "Next week")
+
+        app.buttons["week.today"].tap()
+        XCTAssertTrue(app.buttons["week.event.book-3"].waitForExistence(timeout: 2))
+
+        app.otherElements["week.grid"].firstMatch.swipeLeft()
+        XCTAssertTrue(app.buttons["week.today"].waitForExistence(timeout: 2), "swiping left shows the next week")
+        app.otherElements["week.grid"].firstMatch.swipeRight()
+        XCTAssertTrue(app.buttons["week.event.book-3"].waitForExistence(timeout: 2), "swiping right goes back")
     }
 
     func testAllowAccessShowsEvents() {
@@ -47,7 +68,7 @@ final class CalendarUITests: XCTestCase {
         attach(app, "Not asked yet")
         allow.tap()
 
-        XCTAssertTrue(app.buttons["calendar.event.0"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.buttons["week.event.book-3"].waitForExistence(timeout: 2))
     }
 
     func testRefusingAccessShowsSettingsHint() {
@@ -73,13 +94,14 @@ final class CalendarUITests: XCTestCase {
         XCTAssertFalse(app.buttons["calendar.allowAccess"].exists)
     }
 
-    func testNoEvents() {
+    func testEmptyWeekShowsTheGrid() {
         let app = launch(sample: "empty")
 
-        XCTAssertTrue(app.staticTexts["No Upcoming Events"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.otherElements["week.grid"].firstMatch.waitForExistence(timeout: 2))
+        XCTAssertTrue(app.buttons["week.next"].exists)
     }
 
-    /// The real EventKit path: the system prompt appears and full access lists the simulator's events.
+    /// The real EventKit path: the system prompt appears and full access shows the week.
     /// The simulator's calendar permission for the app should be reset before the run.
     func testRealPermissionPrompt() {
         let app = XCUIApplication()
@@ -102,10 +124,14 @@ final class CalendarUITests: XCTestCase {
             allowFull.tap()
         }
 
-        let listed = app.buttons["calendar.event.0"]
-        let shown = listed.waitForExistence(timeout: 5) || app.staticTexts["No Upcoming Events"].exists
-        XCTAssertTrue(shown, "with full access the tab shows events or the empty state")
+        XCTAssertTrue(app.buttons["week.next"].waitForExistence(timeout: 5), "with full access the tab shows the week")
         attach(app, "Real calendars")
+    }
+
+    /// Fails if `element` is not fully inside the screen (the week must fit without scrolling).
+    private func assertOnScreen(_ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let screen = app.windows.firstMatch.frame
+        XCTAssertTrue(screen.contains(element.frame), "\(element.frame) is outside \(screen)", file: file, line: line)
     }
 
     /// Whether any element shows `text`, also inside combined labels such as "Calendar, Friends".

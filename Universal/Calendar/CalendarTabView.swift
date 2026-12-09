@@ -1,19 +1,28 @@
 import SwiftUI
 
-/// The Calendar tab: asks for calendar access and lists the next few events from all calendars.
+/// The Calendar tab: asks for calendar access and shows a week of events from all calendars as a timetable.
 struct CalendarTabView: View {
-    @State private var model: UpcomingEventsModel
+    @State private var model: WeekModel
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
 
+    private let formatter = CalendarEventFormatter()
+
     init(provider: any CalendarProvider) {
-        _model = State(initialValue: UpcomingEventsModel(provider: provider))
+        _model = State(initialValue: WeekModel(provider: provider))
     }
 
     var body: some View {
         NavigationStack {
             content
-                .navigationTitle("Calendar")
+                .navigationTitle(model.authorization == .fullAccess
+                                 ? formatter.weekTitle(weekStart: model.weekStart)
+                                 : String(localized: "Calendar"))
+                .navigationSubtitle(model.authorization == .fullAccess ? formatter.weekNumberLabel(weekStart: model.weekStart) : "")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    if model.authorization == .fullAccess { weekToolbar }
+                }
                 .navigationDestination(for: CalendarEvent.self) { event in
                     CalendarEventDetailView(event: event)
                 }
@@ -30,9 +39,9 @@ struct CalendarTabView: View {
         switch model.authorization {
         case .notDetermined:
             ContentUnavailableView {
-                Label("See Your Next Events", systemImage: "calendar")
+                Label("See Your Week", systemImage: "calendar")
             } description: {
-                Text("Allow access to your calendars to see your next \(UpcomingEventsModel.eventLimit) events here. Nothing leaves your device.")
+                Text("Allow access to your calendars to see your week here. Nothing leaves your device.")
                 if let message = model.errorMessage {
                     Text(message).foregroundStyle(.red)
                 }
@@ -48,7 +57,7 @@ struct CalendarTabView: View {
             ContentUnavailableView {
                 Label("No Calendar Access", systemImage: "calendar.badge.exclamationmark")
             } description: {
-                Text("To see your next events, allow full access to your calendars in Settings.")
+                Text("To see your week, allow full access to your calendars in Settings.")
             } actions: {
                 Button("Open Settings") {
                     if let url = URL(string: UIApplication.openSettingsURLString) {
@@ -65,42 +74,39 @@ struct CalendarTabView: View {
                 Text("A restriction on this iPhone, such as Screen Time, blocks access to calendars.")
             }
         case .fullAccess:
-            eventList
+            WeekGridView(layout: model.layout,
+                         onNextWeek: { withAnimation(.snappy) { model.showNextWeek() } },
+                         onPreviousWeek: { withAnimation(.snappy) { model.showPreviousWeek() } })
+                .padding(.trailing, 4)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("week.grid")
         }
     }
 
-    @ViewBuilder
-    private var eventList: some View {
-        if model.hasLoaded && model.events.isEmpty {
-            ContentUnavailableView {
-                Label("No Upcoming Events", systemImage: "calendar")
-            } description: {
-                Text("There are no events in your calendars for the next year.")
+    @ToolbarContentBuilder
+    private var weekToolbar: some ToolbarContent {
+        ToolbarItemGroup(placement: .topBarLeading) {
+            Button {
+                withAnimation(.snappy) { model.showPreviousWeek() }
+            } label: {
+                Label("Previous Week", systemImage: "chevron.left")
             }
-            .refreshable { model.refresh() }
-        } else {
-            List {
-                Section {
-                    ForEach(Array(model.events.enumerated()), id: \.element.id) { index, event in
-                        NavigationLink(value: event) {
-                            CalendarEventRow(event: event)
-                        }
-                        .accessibilityIdentifier("calendar.event.\(index)")
-                    }
-                } header: {
-                    Text("Next \(UpcomingEventsModel.eventLimit) Events")
-                } footer: {
-                    Text("From all your calendars.")
+            .accessibilityIdentifier("week.previous")
+        }
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            if !model.isShowingCurrentWeek {
+                Button("Today") {
+                    withAnimation(.snappy) { model.showCurrentWeek() }
                 }
+                .accessibilityIdentifier("week.today")
             }
-            .refreshable { model.refresh() }
+            Button {
+                withAnimation(.snappy) { model.showNextWeek() }
+            } label: {
+                Label("Next Week", systemImage: "chevron.right")
+            }
+            .accessibilityIdentifier("week.next")
         }
-    }
-}
-
-extension CalendarEvent: Hashable {
-    func hash(into hasher: inout Hasher) {
-        hasher.combine(id)
     }
 }
 
@@ -116,6 +122,6 @@ extension CalendarEvent: Hashable {
     CalendarTabView(provider: SampleCalendarProvider(authorization: .denied))
 }
 
-#Preview("No events") {
+#Preview("Empty week") {
     CalendarTabView(provider: SampleCalendarProvider(events: []))
 }

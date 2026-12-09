@@ -18,43 +18,6 @@ private func event(_ id: String, start: Date, end: Date, allDay: Bool = false, t
 }
 
 struct CalendarEventTests {
-    @Test func upcomingDropsFinishedSortsAndLimits() {
-        let now = date(9, 12)
-        let events = [
-            event("later", start: date(12, 9), end: date(12, 10)),
-            event("finished", start: date(9, 8), end: date(9, 9)),
-            event("running", start: date(9, 11), end: date(9, 13)),
-            event("soon", start: date(9, 15), end: date(9, 16)),
-            event("far", start: date(20, 9), end: date(20, 10)),
-        ]
-
-        let upcoming = CalendarEvent.upcoming(events, after: now, limit: 3)
-
-        #expect(upcoming.map(\.id) == ["running", "soon", "later"])
-    }
-
-    @Test func eventEndingExactlyNowIsDropped() {
-        let now = date(9, 12)
-        let upcoming = CalendarEvent.upcoming([event("a", start: date(9, 11), end: now)], after: now, limit: 3)
-
-        #expect(upcoming.isEmpty)
-    }
-
-    @Test func allDayComesFirstOnTheSameStart() {
-        let now = date(9, 0)
-        let timed = event("timed", start: date(10), end: date(10, 1))
-        let allDay = event("allDay", start: date(10), end: date(11), allDay: true)
-
-        #expect(CalendarEvent.upcoming([timed, allDay], after: now, limit: 3).map(\.id) == ["allDay", "timed"])
-    }
-
-    @Test func limitOfZeroOrLessGivesNothing() {
-        let events = [event("a", start: date(10, 9), end: date(10, 10))]
-
-        #expect(CalendarEvent.upcoming(events, after: date(9), limit: 0).isEmpty)
-        #expect(CalendarEvent.upcoming(events, after: date(9), limit: -1).isEmpty)
-    }
-
     @Test func blankTitleGetsFallback() {
         #expect(event("a", start: date(9), end: date(10), title: "  ").displayTitle == "No Title")
         #expect(event("a", start: date(9), end: date(10), title: " Lunch ").displayTitle == "Lunch")
@@ -83,6 +46,19 @@ struct CalendarEventTests {
 }
 
 struct CalendarEventFormatterTests {
+    @Test func weekTitles() {
+        #expect(formatter.weekTitle(weekStart: date(7)) == "December 2026")
+        #expect(formatter.weekTitle(weekStart: date(30, month: 11)) == "Nov – Dec 2026")
+        #expect(formatter.weekTitle(weekStart: date(28)) == "Dec 2026 – Jan 2027")
+    }
+
+    @Test func weekNumber() {
+        var iso = Calendar(identifier: .iso8601)
+        iso.timeZone = makeCalendar().timeZone
+        let isoFormatter = CalendarEventFormatter(calendar: iso, locale: Locale(identifier: "en_GB"))
+        #expect(isoFormatter.weekNumberLabel(weekStart: date(7)) == "Week 50")
+    }
+
     private let formatter = CalendarEventFormatter(calendar: makeCalendar(), locale: Locale(identifier: "en_GB"))
     private let now = date(9, 12)
 
@@ -134,43 +110,207 @@ struct CalendarEventFormatterTests {
     }
 }
 
-@MainActor
-struct UpcomingEventsModelTests {
-    private let now = date(9, 12)
+struct WeekLayoutTests {
+    // Monday 7 December 2026.
+    private let monday = date(7)
+    private let calendar = makeCalendar()
 
-    private func makeModel(_ provider: SampleCalendarProvider) -> UpcomingEventsModel {
-        UpcomingEventsModel(provider: provider, now: { date(9, 12) })
+    private func layout(_ events: [CalendarEvent]) -> WeekLayout {
+        WeekLayout(weekStart: monday, events: events, calendar: calendar)
     }
 
-    @Test func loadsAtMostThreeEventsWithAccess() {
-        let provider = SampleCalendarProvider(events: SampleCalendarProvider.sampleEvents(now: now, calendar: makeCalendar()))
-        let model = makeModel(provider)
+    @Test func hasSevenDaysFromTheWeekStart() {
+        let days = layout([]).days
+        #expect(days.count == 7)
+        #expect(days.first == date(7))
+        #expect(days.last == date(13))
+    }
 
+    @Test func startOfWeekIsMondayInGermany() {
+        var german = makeCalendar()
+        german.locale = Locale(identifier: "de_DE")
+        german.firstWeekday = 2
+        #expect(german.startOfWeek(for: date(10, 15)) == date(7))
+        #expect(german.startOfWeek(for: date(13, 23)) == date(7))
+    }
+
+    @Test func placesTimedEventInItsDayAndMinutes() {
+        let blocks = layout([event("a", start: date(9, 14), end: date(9, 15, 30))]).timedBlocks
+
+        #expect(blocks.count == 1)
+        #expect(blocks[0].dayIndex == 2)
+        #expect(blocks[0].startMinute == 14 * 60)
+        #expect(blocks[0].endMinute == 15.5 * 60)
+        #expect(blocks[0].lane == 0 && blocks[0].laneCount == 1)
+    }
+
+    @Test func overlappingEventsShareTheColumn() {
+        let blocks = layout([
+            event("a", start: date(7, 10), end: date(7, 11, 30)),
+            event("b", start: date(7, 11), end: date(7, 12, 30)),
+            event("c", start: date(7, 11, 15), end: date(7, 11, 45)),
+            event("d", start: date(7, 13), end: date(7, 14)),
+        ]).timedBlocks
+        let byID = Dictionary(uniqueKeysWithValues: blocks.map { ($0.event.id, $0) })
+
+        #expect(byID["a"]?.lane == 0)
+        #expect(byID["b"]?.lane == 1)
+        #expect(byID["c"]?.lane == 2)
+        #expect([byID["a"], byID["b"], byID["c"]].allSatisfy { $0?.laneCount == 3 })
+        #expect(byID["d"]?.lane == 0 && byID["d"]?.laneCount == 1, "a later event gets the full width again")
+    }
+
+    @Test func freedLaneIsReused() {
+        let blocks = layout([
+            event("long", start: date(7, 9), end: date(7, 12)),
+            event("first", start: date(7, 9), end: date(7, 10)),
+            event("second", start: date(7, 10), end: date(7, 11)),
+        ]).timedBlocks
+        let byID = Dictionary(uniqueKeysWithValues: blocks.map { ($0.event.id, $0) })
+
+        #expect(byID["second"]?.lane == byID["first"]?.lane)
+        #expect(blocks.allSatisfy { $0.laneCount == 2 })
+    }
+
+    @Test func eventOverMidnightIsSplitIntoTwoDays() {
+        let blocks = layout([event("party", start: date(11, 20), end: date(12, 1))]).timedBlocks
+            .sorted { $0.dayIndex < $1.dayIndex }
+
+        #expect(blocks.map(\.dayIndex) == [4, 5])
+        #expect(blocks[0].continuesToNextDay && !blocks[0].continuesFromPreviousDay)
+        #expect(blocks[1].continuesFromPreviousDay)
+        // The visible hours are 8–21, so both parts are cut to them.
+        #expect(blocks[0].startMinute == 20 * 60 && blocks[0].endMinute == 21 * 60)
+        #expect(blocks[1].startMinute == 8 * 60 && blocks[1].endMinute == 8 * 60 + WeekLayout.minimumBlockMinutes)
+    }
+
+    @Test func shortEventsGetAMinimumHeight() {
+        let block = layout([event("a", start: date(7, 9), end: date(7, 9, 5))]).timedBlocks[0]
+
+        #expect(block.endMinute - block.startMinute == WeekLayout.minimumBlockMinutes)
+    }
+
+    @Test func allDayEventsBecomeBarsAcrossTheirDays() {
+        let result = layout([
+            event("trip", start: date(9), end: date(12), allDay: true),
+            event("single", start: date(10), end: date(11), allDay: true),
+            event("before", start: date(1), end: date(8), allDay: true),
+        ])
+        let bars = Dictionary(uniqueKeysWithValues: result.allDayBars.map { ($0.event.id, $0) })
+
+        #expect(result.timedBlocks.isEmpty)
+        #expect(bars["trip"]?.firstDay == 2 && bars["trip"]?.lastDay == 4)
+        #expect(bars["single"]?.firstDay == 3 && bars["single"]?.lastDay == 3)
+        #expect(bars["trip"]?.row != bars["single"]?.row, "overlapping bars get separate rows")
+        #expect(bars["before"]?.firstDay == 0 && bars["before"]?.lastDay == 0)
+        #expect(bars["before"]?.continuesFromPreviousWeek == true)
+        #expect(bars["before"]?.row == 0, "a free row is reused")
+        #expect(result.allDayRowCount == 2)
+    }
+
+    @Test func timedEventCoveringWholeDaysCountsAsAllDay() {
+        let result = layout([event("conf", start: date(7, 9), end: date(9, 18))])
+        let bar = result.allDayBars.first
+
+        #expect(bar?.firstDay == 1 && bar?.lastDay == 1, "the fully covered day is a bar")
+        #expect(result.timedBlocks.map(\.dayIndex).sorted() == [0, 2], "the partial days stay in the timeline")
+    }
+
+    @Test func hiddenAllDayCountsPerDay() {
+        let result = layout((0..<4).map { event("e\($0)", start: date(8), end: date(9), allDay: true) })
+
+        #expect(result.allDayRowCount == 4)
+        #expect(result.hiddenAllDayCount(day: 1, rowLimit: 2) == 2)
+        #expect(result.hiddenAllDayCount(day: 0, rowLimit: 2) == 0)
+    }
+
+    @Test func visibleHoursWidenAroundEvents() {
+        #expect(layout([]).visibleHours == 8..<20)
+        #expect(layout([event("a", start: date(8, 6, 30), end: date(8, 7))]).visibleHours == 6..<20)
+        #expect(layout([event("a", start: date(8, 21), end: date(8, 22, 15))]).visibleHours == 8..<23)
+        #expect(layout([event("a", start: date(11, 20), end: date(12, 1))]).visibleHours == 8..<21,
+                "the night part of an event over midnight does not stretch the range")
+        #expect(layout([event("a", start: date(11, 23), end: date(12, 7))]).visibleHours == 8..<24)
+    }
+
+    @Test func cutNightPartGetsItsOwnLaneNextToAnEarlyEvent() {
+        let blocks = layout([
+            event("party", start: date(11, 20), end: date(12, 1)),
+            event("flight", start: date(12, 7), end: date(12, 10)),
+        ]).timedBlocks.filter { $0.dayIndex == 5 }
+
+        #expect(blocks.count == 2)
+        #expect(blocks.allSatisfy { $0.laneCount == 2 }, "the cut part is drawn at 7:00, next to the flight")
+    }
+
+    @Test func eventsOutsideTheWeekAreIgnored() {
+        let result = layout([
+            event("before", start: date(6, 10), end: date(6, 11)),
+            event("after", start: date(14, 10), end: date(14, 11)),
+        ])
+        #expect(result.timedBlocks.isEmpty && result.allDayBars.isEmpty)
+    }
+}
+
+@MainActor
+struct WeekModelTests {
+    private let calendar = makeCalendar()
+
+    private func makeModel(_ provider: SampleCalendarProvider) -> WeekModel {
+        var german = makeCalendar()
+        german.firstWeekday = 2
+        return WeekModel(provider: provider, calendar: german, now: { date(9, 12) })
+    }
+
+    private var sample: [CalendarEvent] {
+        var german = makeCalendar()
+        german.firstWeekday = 2
+        return SampleCalendarProvider.sampleWeek(now: date(9, 12), calendar: german)
+    }
+
+    @Test func startsOnTheCurrentWeek() {
+        let model = makeModel(SampleCalendarProvider(events: sample))
         model.refresh()
 
-        #expect(model.authorization == .fullAccess)
-        #expect(model.events.map(\.id) == ["sample-1", "sample-2", "sample-3"])
-        #expect(model.hasLoaded)
+        #expect(model.weekStart == date(7))
+        #expect(model.isShowingCurrentWeek)
+        #expect(!model.layout.timedBlocks.isEmpty)
+        #expect(!model.layout.allDayBars.isEmpty)
+    }
+
+    @Test func movesBetweenWeeks() {
+        let model = makeModel(SampleCalendarProvider(events: sample))
+        model.refresh()
+
+        model.showNextWeek()
+        #expect(model.weekStart == date(14))
+        #expect(!model.isShowingCurrentWeek)
+        #expect(model.layout.timedBlocks.isEmpty, "the sample events are all in the current week")
+
+        model.showPreviousWeek()
+        model.showPreviousWeek()
+        #expect(model.weekStart == date(30, month: 11))
+
+        model.showCurrentWeek()
+        #expect(model.weekStart == date(7))
     }
 
     @Test func loadsNothingWithoutAccess() {
-        let model = makeModel(SampleCalendarProvider(authorization: .denied))
-
+        let model = makeModel(SampleCalendarProvider(authorization: .denied, events: sample))
         model.refresh()
 
         #expect(model.authorization == .denied)
-        #expect(model.events.isEmpty)
+        #expect(model.layout.timedBlocks.isEmpty)
     }
 
     @Test func grantingAccessLoadsEvents() async {
-        let provider = SampleCalendarProvider(authorization: .notDetermined, events: SampleCalendarProvider.sampleEvents(now: now, calendar: makeCalendar()))
-        let model = makeModel(provider)
+        let model = makeModel(SampleCalendarProvider(authorization: .notDetermined, events: sample))
         #expect(model.authorization == .notDetermined)
 
         await model.requestAccess()
 
         #expect(model.authorization == .fullAccess)
-        #expect(model.events.count == 3)
+        #expect(!model.layout.timedBlocks.isEmpty)
         #expect(!model.isRequestingAccess)
     }
 
@@ -180,23 +320,22 @@ struct UpcomingEventsModelTests {
         await model.requestAccess()
 
         #expect(model.authorization == .denied)
-        #expect(model.events.isEmpty)
     }
 
     @Test func calendarChangesReload() {
         let provider = SampleCalendarProvider(events: [])
         let model = makeModel(provider)
         model.refresh()
-        #expect(model.events.isEmpty)
+        #expect(model.layout.timedBlocks.isEmpty)
 
         provider.events = [event("new", start: date(10, 9), end: date(10, 10))]
         provider.simulateChange()
 
-        #expect(model.events.map(\.id) == ["new"])
+        #expect(model.layout.timedBlocks.map(\.event.id) == ["new"])
     }
 
     @Test func failingRequestKeepsStateAndShowsError() async {
-        let model = UpcomingEventsModel(provider: FailingProvider(), now: { date(9, 12) })
+        let model = WeekModel(provider: FailingProvider(), calendar: calendar, now: { date(9, 12) })
 
         await model.requestAccess()
 
@@ -210,6 +349,6 @@ private final class FailingProvider: CalendarProvider {
     struct Failure: Error {}
     var authorization: CalendarAuthorization { .notDetermined }
     func requestFullAccess() async throws -> Bool { throw Failure() }
-    func upcomingEvents(after now: Date, limit: Int) -> [CalendarEvent] { [] }
+    func events(from start: Date, to end: Date) -> [CalendarEvent] { [] }
     func observeChanges(_ handler: @escaping @MainActor () -> Void) {}
 }
