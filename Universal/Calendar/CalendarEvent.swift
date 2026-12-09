@@ -30,20 +30,8 @@ struct CalendarEvent: Identifiable, Equatable, Sendable {
     }
 }
 
-extension CalendarEvent {
-    /// Picks the events still to come (or still running), soonest first.
-    ///
-    /// EventKit returns every event that overlaps the search range, unordered, so this
-    /// drops finished ones, sorts by start (all-day events first on the same start),
-    /// and keeps at most `limit`.
-    static func upcoming(_ events: [CalendarEvent], after now: Date, limit: Int) -> [CalendarEvent] {
-        let pending = events.filter { $0.end > now }
-        let sorted = pending.sorted { lhs, rhs in
-            if lhs.start != rhs.start { return lhs.start < rhs.start }
-            if lhs.isAllDay != rhs.isAllDay { return lhs.isAllDay }
-            if lhs.end != rhs.end { return lhs.end < rhs.end }
-            return lhs.id < rhs.id
-        }
-        return Array(sorted.prefix(max(limit, 0)))
+extension CalendarEvent: Hashable {
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
     }
 }

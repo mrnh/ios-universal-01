@@ -10,7 +10,7 @@ final class SampleCalendarProvider: CalendarProvider {
     var events: [CalendarEvent]
     private var changeHandler: (@MainActor () -> Void)?
 
-    init(authorization: CalendarAuthorization = .fullAccess, grantsAccess: Bool = true, events: [CalendarEvent] = SampleCalendarProvider.sampleEvents()) {
+    init(authorization: CalendarAuthorization = .fullAccess, grantsAccess: Bool = true, events: [CalendarEvent] = SampleCalendarProvider.sampleWeek()) {
         self.authorization = authorization
         self.grantsAccess = grantsAccess
         self.events = events
@@ -23,8 +23,8 @@ final class SampleCalendarProvider: CalendarProvider {
         return authorization == .fullAccess
     }
 
-    func upcomingEvents(after now: Date, limit: Int) -> [CalendarEvent] {
-        CalendarEvent.upcoming(events, after: now, limit: limit)
+    func events(from start: Date, to end: Date) -> [CalendarEvent] {
+        events.filter { $0.start < end && $0.end > start }
     }
 
     func observeChanges(_ handler: @escaping @MainActor () -> Void) {
@@ -36,34 +36,38 @@ final class SampleCalendarProvider: CalendarProvider {
         changeHandler?()
     }
 
-    /// Four events around `now`: one all-day today, two timed ones, and one far enough out to be cut.
-    static func sampleEvents(now: Date = .now, calendar: Calendar = .current) -> [CalendarEvent] {
-        let today = calendar.startOfDay(for: now)
-        func at(days: Int, hour: Int, minute: Int = 0) -> Date {
-            let day = calendar.date(byAdding: .day, value: days, to: today) ?? today
-            return calendar.date(bySettingHour: hour, minute: minute, second: 0, of: day) ?? day
+    /// A busy week around `now`: all-day and multi-day events, overlaps, short and late events.
+    static func sampleWeek(now: Date = .now, calendar: Calendar = .current) -> [CalendarEvent] {
+        let week = calendar.startOfWeek(for: now)
+        func day(_ offset: Int) -> Date {
+            calendar.date(byAdding: .day, value: offset, to: week) ?? week
         }
-        let tomorrow = calendar.date(byAdding: .day, value: 1, to: today) ?? today
+        func at(_ offset: Int, _ hour: Int, _ minute: Int = 0) -> Date {
+            calendar.date(bySettingHour: hour, minute: minute, second: 0, of: day(offset)) ?? day(offset)
+        }
+        func event(_ id: String, _ title: String, _ start: Date, _ end: Date, allDay: Bool = false,
+                   calendar name: String, _ color: Color, location: String? = nil, notes: String? = nil,
+                   url: URL? = nil, recurring: Bool = false, organizer: String? = nil, attendees: Int = 0) -> CalendarEvent {
+            CalendarEvent(id: id, title: title, start: start, end: end, isAllDay: allDay, calendarName: name,
+                          calendarColor: color, location: location, notes: notes, url: url, isRecurring: recurring,
+                          organizer: organizer, attendeeCount: attendees)
+        }
         return [
-            CalendarEvent(
-                id: "sample-1", title: "Team Offsite", start: today, end: tomorrow, isAllDay: true,
-                calendarName: "Work", calendarColor: .blue, location: "Lakeside Lodge",
-                notes: "Bring a laptop and walking shoes."
-            ),
-            CalendarEvent(
-                id: "sample-2", title: "Dentist", start: at(days: 1, hour: 9, minute: 30), end: at(days: 1, hour: 10, minute: 15),
-                isAllDay: false, calendarName: "Personal", calendarColor: .green,
-                location: "Hauptstraße 12, Berlin", url: URL(string: "https://example.com/appointment")
-            ),
-            CalendarEvent(
-                id: "sample-3", title: "Book Club", start: at(days: 3, hour: 19), end: at(days: 3, hour: 21),
-                isAllDay: false, calendarName: "Friends", calendarColor: .orange,
-                notes: "Chapter 4 to 7.", isRecurring: true, organizer: "Alex", attendeeCount: 5
-            ),
-            CalendarEvent(
-                id: "sample-4", title: "Flight to Lisbon", start: at(days: 6, hour: 7), end: at(days: 6, hour: 10),
-                isAllDay: false, calendarName: "Travel", calendarColor: .purple
-            ),
+            event("offsite", "Team Offsite", day(0), day(2), allDay: true, calendar: "Work", .blue,
+                  location: "Lakeside Lodge", notes: "Bring a laptop and walking shoes."),
+            event("standup", "Stand-up", at(0, 9), at(0, 9, 15), calendar: "Work", .blue, recurring: true),
+            event("review", "Design Review", at(0, 10), at(0, 11, 30), calendar: "Work", .blue, organizer: "Sam", attendees: 6),
+            event("lunch", "Lunch with Kim", at(0, 11), at(0, 12, 30), calendar: "Personal", .green, location: "Café Mitte"),
+            event("call", "Call", at(0, 11, 15), at(0, 11, 45), calendar: "Friends", .orange),
+            event("dentist", "Dentist", at(1, 8, 30), at(1, 9, 15), calendar: "Personal", .green,
+                  location: "Hauptstraße 12, Berlin", url: URL(string: "https://example.com/appointment")),
+            event("gym", "Gym", at(2, 18), at(2, 19, 30), calendar: "Personal", .green, recurring: true),
+            event("book", "Book Club", at(3, 19), at(3, 21), calendar: "Friends", .orange,
+                  notes: "Chapter 4 to 7.", recurring: true, organizer: "Alex", attendees: 5),
+            event("party", "Birthday Party", at(4, 20), at(5, 1), calendar: "Friends", .orange),
+            event("flight", "Flight to Lisbon", at(5, 7), at(5, 10), calendar: "Travel", .purple),
+            event("holiday", "Holiday", day(5), day(7), allDay: true, calendar: "Travel", .purple),
+            event("market", "Christmas Market", at(6, 15), at(6, 18), calendar: "Personal", .green),
         ]
     }
 }

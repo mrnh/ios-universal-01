@@ -88,6 +88,6 @@ struct CalendarEventDetailView: View {
 
 #Preview {
     NavigationStack {
-        CalendarEventDetailView(event: SampleCalendarProvider.sampleEvents()[2])
+        CalendarEventDetailView(event: SampleCalendarProvider.sampleWeek()[7])
     }
 }

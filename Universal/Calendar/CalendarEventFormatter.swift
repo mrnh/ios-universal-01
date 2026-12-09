@@ -48,4 +48,28 @@ struct CalendarEventFormatter {
         }
         return "\(startDay), \(timeLabel(for: event.start)) – \(dayLabel(for: event.end, now: now)), \(timeLabel(for: event.end))"
     }
+
+    /// The month (or months) a week falls in, such as "December 2026" or "Dec 2026 – Jan 2027".
+    func weekTitle(weekStart: Date) -> String {
+        let lastDay = calendar.date(byAdding: .day, value: 6, to: weekStart) ?? weekStart
+        let base = Date.FormatStyle(date: .omitted, time: .omitted, locale: locale, calendar: calendar, timeZone: timeZone)
+        if calendar.isDate(weekStart, equalTo: lastDay, toGranularity: .month) {
+            return weekStart.formatted(base.month(.wide).year())
+        }
+        if calendar.isDate(weekStart, equalTo: lastDay, toGranularity: .year) {
+            return "\(weekStart.formatted(base.month(.abbreviated))) – \(lastDay.formatted(base.month(.abbreviated).year()))"
+        }
+        return "\(weekStart.formatted(base.month(.abbreviated).year())) – \(lastDay.formatted(base.month(.abbreviated).year()))"
+    }
+
+    /// "Week 50", using the user's week numbering.
+    func weekNumberLabel(weekStart: Date) -> String {
+        let number = calendar.component(.weekOfYear, from: weekStart)
+        return String(localized: "Week \(number)", locale: locale)
+    }
+
+    /// A short weekday name for a narrow column header, such as "Mon".
+    func weekdayLabel(for date: Date) -> String {
+        date.formatted(Date.FormatStyle(date: .omitted, time: .omitted, locale: locale, calendar: calendar, timeZone: timeZone).weekday(.abbreviated))
+    }
 }
