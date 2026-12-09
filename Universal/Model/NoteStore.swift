@@ -11,7 +11,7 @@ enum NoteStore {
     ///   - url: Where to store the database. `nil` uses the app's default location.
     ///     A widget would pass a URL inside a shared App Group container here.
     static func makeContainer(inMemory: Bool = false, url: URL? = nil) throws -> ModelContainer {
-        let schema = Schema(versionedSchema: NotesSchemaV1.self)
+        let schema = Schema(versionedSchema: NotesSchemaV2.self)
         let configuration: ModelConfiguration
         if inMemory {
             configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
@@ -35,7 +35,27 @@ enum NoteStore {
         ])
     }
 
-    /// Deletes notes that have no title, text or image, for example a new note
+    /// Moves each note's version 1 image into its first photo, which becomes the title photo.
+    /// Safe to run more than once.
+    static func moveLegacyImagesToPhotos(in context: ModelContext) throws {
+        // Filtered in memory: predicates on externally stored data are not reliable.
+        for note in try context.fetch(FetchDescriptor<Note>()) {
+            guard let data = note.legacyImageData else { continue }
+            let photo = NotePhoto(
+                imageData: data,
+                thumbnailData: note.thumbnailData ?? Data(),
+                position: 0,
+                addedAt: note.modifiedAt
+            )
+            context.insert(photo)
+            note.photos = (note.photos ?? []) + [photo]
+            note.titlePhotoID = photo.id
+            note.legacyImageData = nil
+        }
+        try context.save()
+    }
+
+    /// Deletes notes that have no title, text or photo, for example a new note
     /// left untouched when the app was closed.
     /// - Returns: The number of deleted notes.
     @discardableResult
