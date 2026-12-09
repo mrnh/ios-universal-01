@@ -76,6 +76,11 @@
 			path = UniversalWidget;
 			sourceTree = "<group>";
 		};
+		0C0000000000000000000001 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
 		0A0000000000000000000008 /* Universal */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Universal;
@@ -132,6 +137,7 @@
 				0A0000000000000000000009 /* UniversalTests */,
 				0A0000000000000000000020 /* UniversalUITests */,
 				0B0000000000000000000002 /* UniversalWidget */,
+				0C0000000000000000000001 /* Shared */,
 				0A0000000000000000000004 /* Config */,
 				0A0000000000000000000003 /* Products */,
 			);
@@ -176,6 +182,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				0A0000000000000000000008 /* Universal */,
+				0C0000000000000000000001 /* Shared */,
 			);
 			name = Universal;
 			packageProductDependencies = (
@@ -244,6 +251,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				0B0000000000000000000002 /* UniversalWidget */,
+				0C0000000000000000000001 /* Shared */,
 			);
 			name = UniversalWidget;
 			packageProductDependencies = (
