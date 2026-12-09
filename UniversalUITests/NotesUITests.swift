@@ -54,10 +54,10 @@ final class NotesUITests: XCTestCase {
 
         // Edit the older note; it moves to the top.
         app.cells.element(boundBy: 1).tap()
-        app.buttons["Edit"].tap()
-        let body = app.textViews["note.body"].exists ? app.textViews["note.body"] : app.textFields["note.body"]
-        body.tap()
-        body.typeText(" updated")
+        // Tapping the formatted text opens the editor.
+        app.staticTexts["First"].tap()
+        XCTAssertTrue(bodyField.waitForExistence(timeout: 2))
+        bodyField.typeText(" updated")
         app.buttons["Done"].tap()
         goBack()
 
@@ -104,8 +104,53 @@ final class NotesUITests: XCTestCase {
         sleep(1)
         attachScreenshot(named: "7 Checked task")
 
-        app.buttons["Edit"].tap()
+        tapEmptyArea()
+        XCTAssertTrue(bodyField.waitForExistence(timeout: 2))
         XCTAssertEqual(bodyField.value as? String, "- [x] Milk")
+    }
+
+    func testClosingKeyboardShowsFormattedText() {
+        createNote(title: "Modes", body: "Get **fresh** bread")
+        XCTAssertTrue(app.buttons["Done"].exists, "Done closes the keyboard while typing")
+
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.staticTexts["Get fresh bread"].waitForExistence(timeout: 2))
+        XCTAssertFalse(bodyField.exists, "no editor without the keyboard")
+        XCTAssertFalse(app.buttons["Done"].exists)
+        XCTAssertFalse(app.buttons["Edit"].exists)
+        attachScreenshot(named: "14 Formatted after keyboard closes")
+    }
+
+    func testTapPutsCursorWhereTapped() {
+        createNote(title: "Cursor", body: "Get **fresh** bread")
+        app.buttons["Done"].tap()
+
+        // The start of the text.
+        let text = app.staticTexts["Get fresh bread"]
+        XCTAssertTrue(text.waitForExistence(timeout: 2))
+        text.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 2, dy: 0)).tap()
+        XCTAssertTrue(bodyField.waitForExistence(timeout: 2))
+        bodyField.typeText("X")
+        XCTAssertEqual(bodyField.value as? String, "XGet **fresh** bread")
+        app.buttons["Done"].tap()
+
+        // Right of the last word: the end, after the bold markers' line.
+        let changed = app.staticTexts["XGet fresh bread"]
+        XCTAssertTrue(changed.waitForExistence(timeout: 2))
+        changed.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        XCTAssertTrue(bodyField.waitForExistence(timeout: 2))
+        bodyField.typeText("Y")
+        XCTAssertEqual(bodyField.value as? String, "XGet **fresh** breadY")
+        app.buttons["Done"].tap()
+
+        // The title, at its start.
+        let title = app.staticTexts["note.titleText"]
+        XCTAssertTrue(title.waitForExistence(timeout: 2))
+        title.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 2, dy: 0)).tap()
+        let titleField = app.textFields["note.title"]
+        XCTAssertTrue(titleField.waitForExistence(timeout: 2))
+        titleField.typeText("My ")
+        XCTAssertEqual(titleField.value as? String, "My Cursor")
     }
 
     func testReturnContinuesAndEndsLists() {
@@ -227,6 +272,11 @@ final class NotesUITests: XCTestCase {
     }
 
     // MARK: Helpers
+
+    /// Taps the empty space below the note's text.
+    private func tapEmptyArea() {
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)).tap()
+    }
 
     /// Creates a note and adds `count` photos from the simulator's library.
     private func addPhotosToNewNote(count: Int) throws {

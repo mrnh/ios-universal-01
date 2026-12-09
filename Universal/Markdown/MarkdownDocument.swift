@@ -34,17 +34,46 @@ struct MarkdownDocument: Equatable, Sendable {
         var text: String
         /// Index of the source line, counted from 0. Used to check off tasks in the text.
         var line: Int = 0
+        /// Where `text` sits in the source. Not part of equality.
+        var source = TextSource()
+
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            lhs.marker == rhs.marker && lhs.level == rhs.level && lhs.text == rhs.text && lhs.line == rhs.line
+        }
+    }
+
+    /// Where each line of a block's text starts in the source, so that a position in the
+    /// rendered text can be traced back to the markdown (to put the cursor where the user tapped).
+    struct TextSource: Equatable, Sendable {
+        struct LineStart: Equatable, Sendable {
+            /// Source line, counted from 0.
+            var line: Int
+            /// Character offset in that source line where the block text's line begins.
+            var column: Int
+        }
+
+        /// One entry per line of the block's text (lines are separated by "\n").
+        var lineStarts: [LineStart] = []
     }
 
     let blocks: [Block]
+    /// The source of each block's text, parallel to `blocks`. Lists keep theirs per item,
+    /// thematic breaks have none.
+    let sources: [TextSource?]
 
     init(blocks: [Block]) {
         self.blocks = blocks
+        self.sources = Array(repeating: nil, count: blocks.count)
     }
 
     init(parsing markdown: String) {
         var parser = Parser(markdown: markdown)
         self.blocks = parser.parse()
+        self.sources = parser.sources
+    }
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.blocks == rhs.blocks
     }
 }
 
@@ -54,6 +83,18 @@ private struct Parser {
     private let lines: [Substring]
     private var index = 0
     private var blocks: [MarkdownDocument.Block] = []
+    private(set) var sources: [MarkdownDocument.TextSource?] = []
+
+    private typealias LineStart = MarkdownDocument.TextSource.LineStart
+
+    private mutating func append(_ block: MarkdownDocument.Block, _ starts: [LineStart]?) {
+        blocks.append(block)
+        sources.append(starts.map { MarkdownDocument.TextSource(lineStarts: $0) })
+    }
+
+    private static func leadingWhitespace(_ line: Substring) -> Int {
+        line.prefix { $0 == " " || $0 == "\t" }.count
+    }
 
     init(markdown: String) {
         lines = markdown
@@ -71,10 +112,10 @@ private struct Parser {
             } else if let fence = Self.codeFence(in: trimmed) {
                 parseCodeBlock(fence: fence)
             } else if let heading = Self.heading(in: trimmed) {
-                blocks.append(heading)
+                append(heading, [LineStart(line: index, column: Self.headingTextColumn(in: line))])
                 index += 1
             } else if Self.isThematicBreak(trimmed) {
-                blocks.append(.thematicBreak)
+                append(.thematicBreak, nil)
                 index += 1
             } else if trimmed.hasPrefix(">") {
                 parseQuote()
@@ -96,6 +137,7 @@ private struct Parser {
         index += 1
 
         var code: [Substring] = []
+        var starts: [LineStart] = []
         while index < lines.count {
             let trimmed = lines[index].trimmingCharacters(in: .whitespaces)
             if trimmed.hasPrefix(fence), trimmed.allSatisfy({ $0 == fence.first }) {
@@ -103,22 +145,29 @@ private struct Parser {
                 break
             }
             code.append(lines[index])
+            starts.append(LineStart(line: index, column: 0))
             index += 1
         }
-        blocks.append(.code(language: language, text: code.joined(separator: "\n")))
+        append(.code(language: language, text: code.joined(separator: "\n")), starts.isEmpty ? nil : starts)
     }
 
     private mutating func parseQuote() {
         var quoted: [String] = []
+        var starts: [LineStart] = []
         while index < lines.count {
             let trimmed = lines[index].trimmingCharacters(in: .whitespaces)
             guard trimmed.hasPrefix(">") else { break }
             var content = trimmed.dropFirst()
-            if content.first == " " { content = content.dropFirst() }
+            var column = Self.leadingWhitespace(lines[index]) + 1
+            if content.first == " " {
+                content = content.dropFirst()
+                column += 1
+            }
             quoted.append(String(content))
+            starts.append(LineStart(line: index, column: column))
             index += 1
         }
-        blocks.append(.quote(quoted.joined(separator: "\n")))
+        append(.quote(quoted.joined(separator: "\n")), starts)
     }
 
     private mutating func parseList() {
@@ -133,14 +182,19 @@ private struct Parser {
             var item = item
             item.level = indents.count - 1
             item.line = index
+            let line = lines[index]
+            // The item text is the end of the line, minus trailing spaces.
+            let trimmedEnd = line.count - (line.reversed().prefix { $0 == " " || $0 == "\t" }.count)
+            item.source = .init(lineStarts: [LineStart(line: index, column: max(trimmedEnd - item.text.count, 0))])
             items.append(item)
             index += 1
         }
-        blocks.append(.list(items))
+        append(.list(items), nil)
     }
 
     private mutating func parseParagraph() {
         var text: [String] = []
+        var starts: [LineStart] = []
         while index < lines.count {
             let line = lines[index]
             let trimmed = line.trimmingCharacters(in: .whitespaces)
@@ -153,9 +207,10 @@ private struct Parser {
                 break
             }
             text.append(trimmed)
+            starts.append(LineStart(line: index, column: Self.leadingWhitespace(line)))
             index += 1
         }
-        blocks.append(.paragraph(text.joined(separator: "\n")))
+        append(.paragraph(text.joined(separator: "\n")), starts)
     }
 
     // MARK: Single-line recognizers
@@ -185,6 +240,14 @@ private struct Parser {
             }
         }
         return .heading(level: hashes, text: text)
+    }
+
+    /// Character offset where a heading's text starts: after the hashes and spaces.
+    private static func headingTextColumn(in line: Substring) -> Int {
+        let afterIndent = line.dropFirst(leadingWhitespace(line))
+        let afterHashes = afterIndent.drop { $0 == "#" }
+        let afterSpaces = afterHashes.drop { $0 == " " || $0 == "\t" }
+        return line.count - afterSpaces.count
     }
 
     private static func isThematicBreak(_ trimmed: String) -> Bool {
