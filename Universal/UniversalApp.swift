@@ -26,7 +26,7 @@ struct UniversalApp: App {
 
     var body: some Scene {
         WindowGroup {
-            NoteListView()
+            RootTabView()
         }
         .modelContainer(container)
     }
