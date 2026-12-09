@@ -11,22 +11,36 @@ struct GitHubStreakWidgetView: View {
             switch family {
             case .systemMedium: MediumStreakView(entry: entry, calendar: calendar)
             case .systemLarge: LargeStreakView(entry: entry, calendar: calendar, fetchedAt: fetchedAt)
+            case .accessoryCircular: CircularStreakView(calendar: calendar)
+            case .accessoryRectangular: RectangularStreakView(entry: entry, calendar: calendar)
+            case .accessoryInline: InlineStreakView(calendar: calendar)
             default: SmallStreakView(entry: entry, calendar: calendar)
             }
         case let .failed(message):
-            VStack(alignment: .leading, spacing: 6) {
-                StreakHeader(login: entry.login, isStale: false)
-                Spacer(minLength: 0)
-                Image(systemName: "wifi.exclamationmark")
-                    .font(.title2)
-                    .foregroundStyle(.secondary)
-                Text(message)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(3)
+            if Self.lockScreenFamilies.contains(family) {
+                Label("GitHub", systemImage: "wifi.exclamationmark")
+                    .accessibilityLabel(message)
+            } else {
+                failedView(message)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
+    }
+
+    private static let lockScreenFamilies: [WidgetFamily] = [.accessoryCircular, .accessoryRectangular, .accessoryInline]
+
+    private func failedView(_ message: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            StreakHeader(login: entry.login, isStale: false)
+            Spacer(minLength: 0)
+            Image(systemName: "wifi.exclamationmark")
+                .font(.title2)
+                .foregroundStyle(.secondary)
+            Text(message)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .lineLimit(3)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 }
 
@@ -127,6 +141,68 @@ private struct MediumStreakView: View {
             .frame(width: 104)
             ContributionGrid(weeks: calendar.weeks(), minimumCell: 9, spacing: 2.5)
         }
+    }
+}
+
+/// Lock Screen, round: the streak in the middle, the flame on top.
+private struct CircularStreakView: View {
+    let calendar: ContributionCalendar
+
+    var body: some View {
+        ZStack {
+            AccessoryWidgetBackground()
+            VStack(spacing: -1) {
+                Image(systemName: "flame.fill")
+                    .font(.caption)
+                    .widgetAccentable()
+                Text(calendar.currentStreak, format: .number)
+                    .font(.system(.title2, design: .rounded, weight: .bold))
+                    .minimumScaleFactor(0.5)
+                    .lineLimit(1)
+                Text("days")
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundStyle(.secondary)
+            }
+            .padding(4)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Current streak: \(calendar.currentStreak) days")
+    }
+}
+
+/// Lock Screen, wide: streak on the first line, today and longest below.
+private struct RectangularStreakView: View {
+    let entry: GitHubStreakEntry
+    let calendar: ContributionCalendar
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 4) {
+                Image(systemName: "flame.fill")
+                    .widgetAccentable()
+                Text("\(calendar.currentStreak) day streak")
+                    .fontWeight(.semibold)
+            }
+            .font(.headline)
+            Text("Today \(calendar.todayCount) · Longest \(calendar.longestStreak)")
+                .font(.caption)
+            Text(entry.login)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Lock Screen, one line above the clock.
+private struct InlineStreakView: View {
+    let calendar: ContributionCalendar
+
+    var body: some View {
+        Label("\(calendar.currentStreak) day streak · \(calendar.todayCount) today", systemImage: "flame.fill")
     }
 }
 

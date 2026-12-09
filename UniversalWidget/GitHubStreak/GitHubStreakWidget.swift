@@ -13,7 +13,10 @@ struct GitHubStreakWidget: Widget {
         }
         .configurationDisplayName("GitHub Streak")
         .description("Your current and longest contribution streak, with the contribution grid.")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .supportedFamilies([
+            .systemSmall, .systemMedium, .systemLarge,
+            .accessoryCircular, .accessoryRectangular, .accessoryInline,
+        ])
     }
 }
 
@@ -24,6 +27,18 @@ struct GitHubStreakWidget: Widget {
 }
 
 #Preview(as: .systemMedium) {
+    GitHubStreakWidget()
+} timeline: {
+    GitHubStreakEntry.placeholder
+}
+
+#Preview(as: .accessoryRectangular) {
+    GitHubStreakWidget()
+} timeline: {
+    GitHubStreakEntry.placeholder
+}
+
+#Preview(as: .accessoryCircular) {
     GitHubStreakWidget()
 } timeline: {
     GitHubStreakEntry.placeholder
