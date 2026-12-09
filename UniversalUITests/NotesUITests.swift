@@ -304,7 +304,52 @@ final class NotesUITests: XCTestCase {
         XCTAssertEqual(task.value as? String, "Done")
     }
 
+    func testTables() {
+        createNote(title: "Table", body: "Prices")
+        app.buttons["Table"].tap()
+        XCTAssertEqual(bodyField.value as? String, "Prices\n|  |  |\n| --- | --- |\n|  |  |")
+        bodyField.typeText("Item")
+        app.buttons["Done"].tap()
+
+        // A 2x2 table with "+" to add a column and a row.
+        XCTAssertTrue(cellExists(row: 0, column: 0))
+        XCTAssertEqual(cell(row: 0, column: 0).label, "Item")
+        XCTAssertTrue(cellExists(row: 1, column: 1))
+        XCTAssertFalse(cellExists(row: 2, column: 0))
+        app.buttons["table.addRow"].tap()
+        XCTAssertTrue(cellExists(row: 2, column: 0))
+        app.buttons["table.addColumn"].tap()
+        XCTAssertTrue(cellExists(row: 0, column: 2))
+        attachScreenshot(named: "15 Table")
+
+        // Long-press a cell to delete its row or column.
+        cell(row: 2, column: 0).press(forDuration: 1.2)
+        XCTAssertTrue(app.buttons["Delete Row"].waitForExistence(timeout: 2))
+        attachScreenshot(named: "16 Table cell menu")
+        app.buttons["Delete Row"].tap()
+        XCTAssertFalse(cellExists(row: 2, column: 0))
+
+        cell(row: 0, column: 2).press(forDuration: 1.2)
+        XCTAssertTrue(app.buttons["Delete Column"].waitForExistence(timeout: 2))
+        app.buttons["Delete Column"].tap()
+        XCTAssertFalse(cellExists(row: 0, column: 2))
+
+        // Tapping a cell edits it.
+        cell(row: 1, column: 1).tap()
+        XCTAssertTrue(bodyField.waitForExistence(timeout: 2))
+        bodyField.typeText("3")
+        XCTAssertEqual(bodyField.value as? String, "Prices\n| Item |  |\n| --- | --- |\n|  | 3 |")
+    }
+
     // MARK: Helpers
+
+    private func cell(row: Int, column: Int) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: "table.cell.\(row).\(column)").firstMatch
+    }
+
+    private func cellExists(row: Int, column: Int) -> Bool {
+        cell(row: row, column: column).waitForExistence(timeout: 1)
+    }
 
     /// Taps the empty space below the note's text.
     private func tapEmptyArea() {

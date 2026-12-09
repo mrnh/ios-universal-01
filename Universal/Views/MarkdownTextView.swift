@@ -65,6 +65,9 @@ struct MarkdownTextView: UIViewRepresentable {
         textView.textColor = .label
         textView.backgroundColor = .clear
         textView.isScrollEnabled = false
+        // Markdown syntax must stay as typed: no em dashes for "---", no curly quotes.
+        textView.smartDashesType = .no
+        textView.smartQuotesType = .no
         textView.textContainerInset = .zero
         textView.textContainer.lineFragmentPadding = 0
         textView.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)

@@ -35,6 +35,9 @@ struct FormattingBar: View {
             barButton("Italic", systemImage: "italic") {
                 MarkdownEditing.toggleWrap("*", in: $0, selection: $1)
             }
+            barButton("Table", systemImage: "tablecells") {
+                MarkdownTableEditing.insertTable(in: $0, selection: $1)
+            }
         }
         .padding(.horizontal, 6)
         .glassEffect(.regular.interactive(), in: .capsule)

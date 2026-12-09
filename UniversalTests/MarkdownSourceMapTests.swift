@@ -19,7 +19,7 @@ struct MarkdownSourceMapTests {
             let listItem = items[item ?? 0]
             text = listItem.text
             source = listItem.source
-        case .thematicBreak:
+        case .thematicBreak, .table:
             Issue.record("no text")
             return -1
         }

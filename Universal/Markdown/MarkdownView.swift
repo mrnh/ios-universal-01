@@ -7,13 +7,22 @@ struct MarkdownView: View {
     private let document: MarkdownDocument
     private let onToggleTask: ((Int) -> Void)?
     private let onTapText: ((Int) -> Void)?
+    private let onTableAction: ((Int, MarkdownTableEditing.Action) -> Void)?
 
     /// - Parameters:
     ///   - onToggleTask: Called with the source line index when a task checkbox
     ///     is tapped. Without it, checkboxes are read-only.
     ///   - onTapText: Called with the character offset in `markdown` under a tap on text
     ///     (links still open). Without it, text is selectable instead.
-    init(_ markdown: String, onToggleTask: ((Int) -> Void)? = nil, onTapText: ((Int) -> Void)? = nil) {
+    ///   - onTableAction: Called with a table's source line and the change the user asked for
+    ///     (add or delete rows and columns). Without it, tables are read-only.
+    init(
+        _ markdown: String,
+        onToggleTask: ((Int) -> Void)? = nil,
+        onTapText: ((Int) -> Void)? = nil,
+        onTableAction: ((Int, MarkdownTableEditing.Action) -> Void)? = nil
+    ) {
+        self.onTableAction = onTableAction
         self.markdown = markdown
         self.document = MarkdownDocument(parsing: markdown)
         self.onToggleTask = onToggleTask
@@ -36,7 +45,7 @@ struct MarkdownView: View {
     }
 
     private var context: BlockContext {
-        BlockContext(markdown: markdown, onToggleTask: onToggleTask, onTapText: onTapText)
+        BlockContext(markdown: markdown, onToggleTask: onToggleTask, onTapText: onTapText, onTableAction: onTableAction)
     }
 }
 
@@ -46,6 +55,7 @@ private struct BlockContext {
     let markdown: String
     let onToggleTask: ((Int) -> Void)?
     let onTapText: ((Int) -> Void)?
+    let onTableAction: ((Int, MarkdownTableEditing.Action) -> Void)?
 
     /// Inline markdown as text; tappable when the view reports taps.
     @ViewBuilder
@@ -116,6 +126,9 @@ private struct BlockView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(.fill.tertiary, in: .rect(cornerRadius: 10))
+
+        case .table(let table):
+            TableBlockView(table: table, context: context)
 
         case .thematicBreak:
             Divider()
@@ -224,6 +237,131 @@ private struct ListItemView: View {
     }
 }
 
+/// A table in a grid. Long-press a cell to delete its row or column; the "+" buttons
+/// on the right and at the bottom add a column or a row.
+private struct TableBlockView: View {
+    let table: MarkdownDocument.Table
+    let context: BlockContext
+
+    private var isEditable: Bool { context.onTableAction != nil }
+    private static let addButtonSize: CGFloat = 28
+    private static let spacing: CGFloat = 6
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            VStack(alignment: .leading, spacing: Self.spacing) {
+                HStack(spacing: Self.spacing) {
+                    grid
+                    if isEditable {
+                        addButton("Add Column", identifier: "table.addColumn") { perform(.addColumn) }
+                            .frame(width: Self.addButtonSize)
+                            .frame(maxHeight: .infinity)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+
+                if isEditable {
+                    addButton("Add Row", identifier: "table.addRow") { perform(.addRow) }
+                        .frame(height: Self.addButtonSize)
+                        .frame(maxWidth: .infinity)
+                        .padding(.trailing, Self.addButtonSize + Self.spacing)
+                }
+            }
+            .fixedSize(horizontal: true, vertical: false)
+        }
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+    }
+
+    private var grid: some View {
+        Grid(horizontalSpacing: 0, verticalSpacing: 0) {
+            GridRow {
+                ForEach(Array(table.header.enumerated()), id: \.offset) { column, cell in
+                    cellView(cell, row: 0, column: column)
+                        .background(.fill.tertiary)
+                }
+            }
+            ForEach(Array(table.rows.enumerated()), id: \.offset) { index, row in
+                GridRow {
+                    ForEach(Array(row.enumerated()), id: \.offset) { column, cell in
+                        cellView(cell, row: index + 1, column: column)
+                    }
+                }
+            }
+        }
+        .clipShape(.rect(cornerRadius: 8))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8).strokeBorder(.separator)
+        }
+    }
+
+    private func cellView(_ cell: MarkdownDocument.Table.Cell, row: Int, column: Int) -> some View {
+        let isHeader = row == 0
+        let alignment = alignment(of: column)
+        return Group {
+            if let onTapText = context.onTapText {
+                let rendered = MarkdownInline.attributedString(from: cell.text, sourcePositions: true)
+                TappableText(text: rendered, uiFont: TextHitTester.font(.body, bold: isHeader), wraps: false) { index in
+                    onTapText(MarkdownSourceMap.sourceOffset(
+                        renderedIndex: index, rendered: rendered, blockText: cell.text, source: cell.source, in: context.markdown
+                    ))
+                }
+            } else {
+                Text(MarkdownInline.attributedString(from: cell.text))
+            }
+        }
+        .font(isHeader ? .body.bold() : .body)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .frame(minWidth: 72, maxWidth: .infinity, minHeight: 40, maxHeight: .infinity, alignment: alignment)
+        .border(.separator, width: 0.5)
+        .contentShape(.rect)
+        .onTapGesture {
+            // Empty space in a cell edits at the end of the cell's text.
+            guard let onTapText = context.onTapText, let start = cell.source.lineStarts.first else { return }
+            onTapText(MarkdownSourceMap.sourceOffset(
+                renderedIndex: cell.text.count, rendered: AttributedString(cell.text), blockText: cell.text,
+                source: .init(lineStarts: [start]), in: context.markdown
+            ))
+        }
+        .contextMenu {
+            if isEditable {
+                Button("Delete Row", systemImage: "minus.rectangle", role: .destructive) { perform(.deleteRow(row)) }
+                Button("Delete Column", systemImage: "minus.rectangle.portrait", role: .destructive) { perform(.deleteColumn(column)) }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(cell.text.isEmpty ? Text("Empty cell") : Text(MarkdownInline.plainText(from: cell.text)))
+        .accessibilityAddTraits(isHeader ? [.isHeader, .isStaticText] : .isStaticText)
+        .accessibilityIdentifier("table.cell.\(row).\(column)")
+    }
+
+    private func alignment(of column: Int) -> Alignment {
+        switch table.alignments.indices.contains(column) ? table.alignments[column] : .leading {
+        case .leading: .leading
+        case .center: .center
+        case .trailing: .trailing
+        }
+    }
+
+    private func addButton(_ title: LocalizedStringKey, identifier: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: "plus")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(.fill.quaternary, in: .rect(cornerRadius: 6))
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(title))
+        .accessibilityIdentifier(identifier)
+    }
+
+    private func perform(_ action: MarkdownTableEditing.Action) {
+        context.onTableAction?(table.line, action)
+    }
+}
+
 #Preview {
     ScrollView {
         MarkdownView("""
@@ -244,6 +382,10 @@ private struct ListItemView: View {
         ```
         let total = 42
         ```
+
+        | Item | Price |
+        | --- | --: |
+        | Tea | 3 |
 
         ---
         Done.
