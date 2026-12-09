@@ -49,6 +49,17 @@ enum TextHitTester {
         )
     }
 
+    /// The width the text takes on one line (or its longest line), rounded up.
+    @MainActor
+    static func idealWidth(of text: AttributedString, font: UIFont) -> CGFloat {
+        let bounds = attributed(text, baseFont: font).boundingRect(
+            with: CGSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin, .usesFontLeading],
+            context: nil
+        )
+        return ceil(bounds.width)
+    }
+
     /// The text with the fonts SwiftUI uses for its inline markdown styles.
     private static func attributed(_ text: AttributedString, baseFont: UIFont) -> NSAttributedString {
         let result = NSMutableAttributedString()

@@ -341,6 +341,23 @@ final class NotesUITests: XCTestCase {
         XCTAssertEqual(bodyField.value as? String, "Prices\n| Item |  |\n| --- | --- |\n|  | 3 |")
     }
 
+    func testLongCellWrapsWithoutWideningOtherColumns() {
+        let url = "https://example.com/a/very/long/path/that/keeps/going/and/going"
+        createNote(title: "Links", body: "| A | B |\n| --- | --- |\n| x | \(url) |")
+        app.buttons["Done"].tap()
+
+        let short = cell(row: 1, column: 0)
+        let long = cell(row: 1, column: 1)
+        XCTAssertTrue(long.waitForExistence(timeout: 2))
+        attachScreenshot(named: "17 Table with long cell")
+
+        XCTAssertLessThan(short.frame.width, 100, "the short column stays narrow")
+        XCTAssertLessThanOrEqual(long.frame.width, 221, "the long column is capped")
+        XCTAssertGreaterThan(long.frame.height, 60, "the long text wraps")
+        XCTAssertEqual(short.frame.height, long.frame.height, accuracy: 1, "cells in a row are equally tall")
+        XCTAssertEqual(cell(row: 0, column: 1).frame.width, long.frame.width, accuracy: 1, "columns line up")
+    }
+
     // MARK: Helpers
 
     private func cell(row: Int, column: Int) -> XCUIElement {
