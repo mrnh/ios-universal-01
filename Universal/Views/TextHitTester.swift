@@ -105,12 +105,63 @@ struct TappableText: View {
     let uiFont: UIFont
     /// Whether the text wraps to the available width (`false` for code).
     var wraps = true
+    /// Called with the rendered index of a link's first character when the user chooses
+    /// "Edit URL" after long-pressing text with links.
+    var onEditLink: ((Int) -> Void)? = nil
     let onTap: (Int) -> Void
 
     @Environment(\.openURL) private var openURL
     @State private var width: CGFloat = 0
 
     var body: some View {
+        let links = TappableText.links(in: text)
+        if let onEditLink, !links.isEmpty {
+            tappable.contextMenu {
+                TappableText.editLinkButtons(links, action: onEditLink)
+            }
+        } else {
+            tappable
+        }
+    }
+
+    /// Links in rendered text: where each starts, its text and its address.
+    struct RenderedLink {
+        var start: Int
+        var text: String
+        var url: URL
+    }
+
+    static func links(in text: AttributedString) -> [RenderedLink] {
+        var result: [RenderedLink] = []
+        var offset = 0
+        for run in text.runs {
+            let length = text[run.range].characters.count
+            if let url = run.link {
+                // Neighbouring runs of one link (for example a bold word in it) belong together.
+                if let last = result.last, last.url == url, last.start + last.text.count == offset {
+                    result[result.count - 1].text += String(text[run.range].characters)
+                } else {
+                    result.append(RenderedLink(start: offset, text: String(text[run.range].characters), url: url))
+                }
+            }
+            offset += length
+        }
+        return result
+    }
+
+    /// "Edit URL" for a single link; with several, one button per link, named by its text.
+    @ViewBuilder
+    static func editLinkButtons(_ links: [RenderedLink], action: @escaping (Int) -> Void) -> some View {
+        if links.count == 1, let link = links.first {
+            Button("Edit URL", systemImage: "link") { action(link.start) }
+        } else {
+            ForEach(Array(links.enumerated()), id: \.offset) { _, link in
+                Button("Edit URL: \(link.text)", systemImage: "link") { action(link.start) }
+            }
+        }
+    }
+
+    private var tappable: some View {
         Text(text)
             .frame(maxWidth: wraps ? .infinity : nil, alignment: .leading)
             .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }

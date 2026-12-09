@@ -8,6 +8,7 @@ struct MarkdownView: View {
     private let onToggleTask: ((Int) -> Void)?
     private let onTapText: ((Int) -> Void)?
     private let onTableAction: ((Int, MarkdownTableEditing.Action) -> Void)?
+    private let onEditLink: ((Int) -> Void)?
 
     /// - Parameters:
     ///   - onToggleTask: Called with the source line index when a task checkbox
@@ -20,8 +21,10 @@ struct MarkdownView: View {
         _ markdown: String,
         onToggleTask: ((Int) -> Void)? = nil,
         onTapText: ((Int) -> Void)? = nil,
-        onTableAction: ((Int, MarkdownTableEditing.Action) -> Void)? = nil
+        onTableAction: ((Int, MarkdownTableEditing.Action) -> Void)? = nil,
+        onEditLink: ((Int) -> Void)? = nil
     ) {
+        self.onEditLink = onEditLink
         self.onTableAction = onTableAction
         self.markdown = markdown
         self.document = MarkdownDocument(parsing: markdown)
@@ -45,7 +48,7 @@ struct MarkdownView: View {
     }
 
     private var context: BlockContext {
-        BlockContext(markdown: markdown, onToggleTask: onToggleTask, onTapText: onTapText, onTableAction: onTableAction)
+        BlockContext(markdown: markdown, onToggleTask: onToggleTask, onTapText: onTapText, onTableAction: onTableAction, onEditLink: onEditLink)
     }
 }
 
@@ -56,16 +59,27 @@ private struct BlockContext {
     let onToggleTask: ((Int) -> Void)?
     let onTapText: ((Int) -> Void)?
     let onTableAction: ((Int, MarkdownTableEditing.Action) -> Void)?
+    /// Called with the source offset of a link's text when the user chooses "Edit URL".
+    let onEditLink: ((Int) -> Void)?
+
+    /// The source offset for a position in a block's rendered text.
+    func sourceOffset(_ index: Int, rendered: AttributedString, blockText: String, source: MarkdownDocument.TextSource) -> Int {
+        MarkdownSourceMap.sourceOffset(renderedIndex: index, rendered: rendered, blockText: blockText, source: source, in: markdown)
+    }
 
     /// Inline markdown as text; tappable when the view reports taps.
     @ViewBuilder
     func text(_ blockText: String, source: MarkdownDocument.TextSource?, font: Font, uiFont: UIFont) -> some View {
         if let onTapText, let source {
             let rendered = MarkdownInline.attributedString(from: blockText, sourcePositions: true)
-            TappableText(text: rendered, uiFont: uiFont) { index in
-                onTapText(MarkdownSourceMap.sourceOffset(
-                    renderedIndex: index, rendered: rendered, blockText: blockText, source: source, in: markdown
-                ))
+            TappableText(
+                text: rendered,
+                uiFont: uiFont,
+                onEditLink: onEditLink.map { edit in
+                    { index in edit(sourceOffset(index, rendered: rendered, blockText: blockText, source: source)) }
+                }
+            ) { index in
+                onTapText(sourceOffset(index, rendered: rendered, blockText: blockText, source: source))
             }
             .font(font)
         } else {
@@ -350,6 +364,12 @@ private struct TableBlockView: View {
             ))
         }
         .contextMenu {
+            if let onEditLink = context.onEditLink {
+                let rendered = MarkdownInline.attributedString(from: cell.text, sourcePositions: true)
+                TappableText.editLinkButtons(TappableText.links(in: rendered)) { index in
+                    onEditLink(context.sourceOffset(index, rendered: rendered, blockText: cell.text, source: cell.source))
+                }
+            }
             if isEditable {
                 Button("Delete Row", systemImage: "minus.rectangle", role: .destructive) { perform(.deleteRow(row)) }
                 Button("Delete Column", systemImage: "minus.rectangle.portrait", role: .destructive) { perform(.deleteColumn(column)) }
