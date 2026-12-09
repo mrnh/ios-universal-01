@@ -35,6 +35,39 @@ final class NotesUITests: XCTestCase {
         attachScreenshot(named: "4 List")
     }
 
+    func testTabBarSwitchesBetweenNotesAndTest() {
+        let tabBar = app.tabBars.firstMatch
+        XCTAssertTrue(tabBar.waitForExistence(timeout: 5))
+        let notesTab = tabBar.buttons["Notes"]
+        let testTab = tabBar.buttons["Test"]
+        XCTAssertTrue(notesTab.exists)
+        XCTAssertTrue(testTab.exists)
+        XCTAssertTrue(notesTab.isSelected, "the app opens on the notes")
+        XCTAssertTrue(app.staticTexts["No Notes"].exists)
+
+        testTab.tap()
+        XCTAssertTrue(app.navigationBars["Test"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.staticTexts["This tab is a placeholder for upcoming features."].exists)
+        XCTAssertTrue(testTab.isSelected)
+        XCTAssertFalse(notesTab.isSelected)
+        attachScreenshot(named: "Test tab")
+
+        notesTab.tap()
+        XCTAssertTrue(app.navigationBars["Notes"].waitForExistence(timeout: 2))
+        XCTAssertTrue(notesTab.isSelected)
+    }
+
+    func testOpenNoteSurvivesTabSwitch() {
+        createNote(title: "Keep me", body: "Still here")
+        app.buttons["Done"].tap()
+
+        app.tabBars.buttons["Test"].tap()
+        XCTAssertTrue(app.navigationBars["Test"].waitForExistence(timeout: 2))
+        app.tabBars.buttons["Notes"].tap()
+
+        XCTAssertTrue(app.staticTexts["Still here"].waitForExistence(timeout: 2), "the open note stays open")
+    }
+
     func testUntouchedNewNoteIsDiscarded() {
         app.buttons["New Note"].firstMatch.tap()
         XCTAssertTrue(app.textFields["note.title"].waitForExistence(timeout: 2))
