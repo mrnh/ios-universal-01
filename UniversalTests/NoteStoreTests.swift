@@ -51,8 +51,9 @@ struct NoteStoreTests {
 
     @Test func deleteEmptyNotesKeepsNotesWithContent() throws {
         let withImage = Note()
-        withImage.setImage(NoteImage(data: Data([1]), thumbnailData: Data([2])))
-        [Note(), Note(title: "  "), Note(title: "Keep"), Note(body: "Keep too"), withImage].forEach(context.insert)
+        context.insert(withImage)
+        withImage.addPhoto(ProcessedImage(data: Data([1]), thumbnailData: Data([2])))
+        [Note(), Note(title: "  "), Note(title: "Keep"), Note(body: "Keep too")].forEach(context.insert)
         try context.save()
 
         let deleted = try NoteStore.deleteEmptyNotes(in: context)
@@ -64,13 +65,26 @@ struct NoteStoreTests {
     @Test func storesImageData() throws {
         let bytes = Data((0..<100_000).map { UInt8($0 % 256) })
         let note = Note(title: "Photo")
-        note.setImage(NoteImage(data: bytes, thumbnailData: Data([9])))
         context.insert(note)
+        note.addPhoto(ProcessedImage(data: bytes, thumbnailData: Data([9])))
         try context.save()
 
         let fetched = try #require(try ModelContext(container).fetch(NoteStore.recentFirst).first)
 
-        #expect(fetched.imageData == bytes)
+        #expect(fetched.orderedPhotos.first?.imageData == bytes)
         #expect(fetched.thumbnailData == Data([9]))
+    }
+
+    @Test func deletingNoteDeletesItsPhotos() throws {
+        let note = Note(title: "Photos")
+        context.insert(note)
+        note.addPhoto(ProcessedImage(data: Data([1]), thumbnailData: Data([1])))
+        note.addPhoto(ProcessedImage(data: Data([2]), thumbnailData: Data([2])))
+        try context.save()
+
+        context.delete(note)
+        try context.save()
+
+        #expect(try context.fetchCount(FetchDescriptor<NotePhoto>()) == 0)
     }
 }

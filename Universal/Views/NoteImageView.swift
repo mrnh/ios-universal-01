@@ -1,10 +1,11 @@
 import SwiftUI
 import UIKit
 
-/// The image attached to a note, decoded off the main thread once per change of the data.
-/// Fits into whatever frame the caller gives it.
+/// A stored photo, decoded off the main thread once per change of the data.
+/// Fits into (or fills) whatever frame the caller gives it.
 struct NoteImageView: View {
     let data: Data
+    var contentMode: ContentMode = .fit
 
     @State private var image: UIImage?
 
@@ -13,9 +14,9 @@ struct NoteImageView: View {
             if let image {
                 Image(uiImage: image)
                     .resizable()
-                    .scaledToFit()
+                    .aspectRatio(contentMode: contentMode)
             } else {
-                Color.clear
+                Rectangle().fill(.fill.tertiary)
             }
         }
         .task(id: data) {
@@ -30,39 +31,38 @@ struct NoteImageView: View {
     }
 }
 
-/// Shows a note's photo full screen. Pinch or double-tap to zoom, drag to pan when zoomed,
-/// swipe down or tap Close to dismiss.
+/// Shows a note's photos full screen. Swipe sideways between photos, pinch or double-tap
+/// to zoom, drag to pan when zoomed, swipe down or tap Close to dismiss.
 struct PhotoViewer: View {
-    let data: Data
+    let photos: [Data]
+    /// The photo shown; kept in sync so the stack can show the same photo afterwards.
+    @Binding var index: Int
 
     @Environment(\.dismiss) private var dismiss
-    @State private var scale: CGFloat = 1
-    @State private var lastScale: CGFloat = 1
-    @State private var offset: CGSize = .zero
-    @State private var lastOffset: CGSize = .zero
+    @State private var isZoomed = false
     @State private var dismissDrag: CGFloat = 0
-
-    private static let maxScale: CGFloat = 5
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
             Color.black
-                .opacity(1 - min(abs(dismissDrag) / 400, 0.6))
+                .opacity(1 - min(dismissDrag / 400, 0.6))
                 .ignoresSafeArea()
 
-            NoteImageView(data: data)
-                .scaleEffect(scale)
-                .offset(x: offset.width, y: offset.height + dismissDrag)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .contentShape(.rect)
-                .gesture(magnify)
-                .simultaneousGesture(drag)
-                .onTapGesture(count: 2, perform: toggleZoom)
-                .accessibilityElement()
-                .accessibilityLabel(Text("Photo"))
-                .accessibilityAddTraits(.isImage)
-                .accessibilityIdentifier("photo.viewer")
-                .ignoresSafeArea()
+            TabView(selection: $index) {
+                ForEach(photos.indices, id: \.self) { position in
+                    ZoomablePhoto(
+                        data: photos[position],
+                        isZoomed: position == index ? $isZoomed : .constant(false),
+                        dismissDrag: $dismissDrag,
+                        onDismiss: { dismiss() }
+                    )
+                    .tag(position)
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: photos.count > 1 ? .always : .never))
+            .scrollDisabled(isZoomed)
+            .offset(y: dismissDrag)
+            .ignoresSafeArea()
 
             Button("Close", systemImage: "xmark") {
                 dismiss()
@@ -75,6 +75,37 @@ struct PhotoViewer: View {
             .padding()
         }
         .statusBarHidden()
+    }
+}
+
+/// One photo in the viewer, with its own zoom state.
+private struct ZoomablePhoto: View {
+    let data: Data
+    @Binding var isZoomed: Bool
+    @Binding var dismissDrag: CGFloat
+    let onDismiss: () -> Void
+
+    @State private var scale: CGFloat = 1
+    @State private var lastScale: CGFloat = 1
+    @State private var offset: CGSize = .zero
+    @State private var lastOffset: CGSize = .zero
+
+    private static let maxScale: CGFloat = 5
+
+    var body: some View {
+        NoteImageView(data: data)
+            .scaleEffect(scale)
+            .offset(offset)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(.rect)
+            .gesture(magnify)
+            .simultaneousGesture(drag)
+            .onTapGesture(count: 2, perform: toggleZoom)
+            .onChange(of: scale) { _, newScale in isZoomed = newScale > 1 }
+            .accessibilityElement()
+            .accessibilityLabel(Text("Photo"))
+            .accessibilityAddTraits(.isImage)
+            .accessibilityIdentifier("photo.viewer")
     }
 
     private var magnify: some Gesture {
@@ -96,15 +127,16 @@ struct PhotoViewer: View {
                         width: lastOffset.width + value.translation.width,
                         height: lastOffset.height + value.translation.height
                     )
-                } else {
+                } else if abs(value.translation.height) > abs(value.translation.width) {
+                    // Mostly vertical: swipe down to dismiss. Sideways swipes page instead.
                     dismissDrag = max(value.translation.height, 0)
                 }
             }
             .onEnded { value in
                 if scale > 1 {
                     lastOffset = offset
-                } else if value.translation.height > 120 || value.predictedEndTranslation.height > 300 {
-                    dismiss()
+                } else if dismissDrag > 120 || (dismissDrag > 0 && value.predictedEndTranslation.height > 300) {
+                    onDismiss()
                 } else {
                     withAnimation(.snappy) { dismissDrag = 0 }
                 }

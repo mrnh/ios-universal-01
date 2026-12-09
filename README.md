@@ -5,15 +5,15 @@ An iPhone notes app built with SwiftUI and SwiftData. Widgets (WidgetKit) will f
 ## Features
 
 - Create, read, update and delete notes. Everything is stored on the device.
-- A note has a title, a body written in Markdown and an optional photo from the photo library.
+- A note has a title, a body written in Markdown and any number of photos from the photo library.
 - The overview lists all notes, the most recently changed first, with a text preview and a thumbnail.
 - The detail view shows the formatted note and switches to a plain-text Markdown editor with **Edit**.
 - Checklist items can be checked off directly in the formatted view by tapping the item.
 - While editing, a bar above the keyboard formats text: text style (title, heading, subheading, body),
   bulleted, numbered and checklist items, bold and italic.
 - Pressing Return in a list item continues the list; on an empty item it ends the list.
-- The photo shows as a small preview; tap it for a full-screen view (pinch or double-tap to zoom, swipe down to close).
-  Long-press it to copy it, paste an image from the clipboard over it, or replace it.
+- Photos sit in a small stack next to the title, with a counter. Flick the stack sideways to bring another photo on top; tap it for a full-screen view (swipe between photos, pinch or double-tap to zoom, swipe down to close).
+  Long-press the top photo to make it the title image (shown first and in the list), copy it, paste an image over it, replace it, add photos or remove it.
 
 Supported Markdown: headings, paragraphs, **bold**, *italic*, `code`, ~~strikethrough~~, links,
 bullet and numbered lists (nested), task lists (`- [ ]`, `- [x]`), quotes, code blocks and dividers.
@@ -47,7 +47,7 @@ xcodebuild test -project Universal.xcodeproj -scheme Universal \
 
 This runs the unit tests and the UI tests. Add `-only-testing:UniversalTests` for the fast unit tests only.
 UI tests launch the app with `-ui-testing`, which uses an empty in-memory store (Debug builds only).
-The photo test needs at least one photo in the simulator's library; it is skipped otherwise.
+The photo tests need at least three photos in the simulator's library (`xcrun simctl addmedia booted <files>`); they are skipped otherwise.
 
 ### Install on an iPhone
 

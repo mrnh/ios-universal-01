@@ -90,32 +90,6 @@ final class NotesUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["No Notes"].waitForExistence(timeout: 3))
     }
 
-    func testAddAndRemovePhoto() throws {
-        createNote(title: "With photo", body: "")
-        app.buttons["Done"].tap()
-
-        app.buttons["More"].tap()
-        app.buttons["Add Photo"].tap()
-
-        // The system photo picker runs in its own process.
-        let picker = XCUIApplication(bundleIdentifier: "com.apple.mobileslideshow.photospicker")
-        let photo = picker.images.matching(identifier: "PXGGridLayout-Info").firstMatch
-        guard photo.waitForExistence(timeout: 10) else {
-            throw XCTSkip("The simulator's photo library is empty.")
-        }
-        photo.tap()
-
-        XCTAssertTrue(app.buttons["note.photo"].waitForExistence(timeout: 10))
-        attachScreenshot(named: "5 Photo")
-        goBack()
-        XCTAssertTrue(firstCell.waitForExistence(timeout: 2))
-        attachScreenshot(named: "6 List with thumbnail")
-        firstCell.tap()
-
-        app.buttons["More"].tap()
-        app.buttons["Remove Photo"].tap()
-        XCTAssertFalse(app.buttons["note.photo"].waitForExistence(timeout: 2))
-    }
 
     func testCheckboxCanBeToggledInPreview() {
         createNote(title: "Tasks", body: "- [ ] Milk")
@@ -167,8 +141,47 @@ final class NotesUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Checklist"].waitForExistence(timeout: 1), "toolbar goes away with the keyboard")
     }
 
+    func testAddAndRemovePhoto() throws {
+        try addPhotosToNewNote(count: 1)
+        attachScreenshot(named: "5 Photo")
+        goBack()
+        XCTAssertTrue(firstCell.waitForExistence(timeout: 2))
+        attachScreenshot(named: "6 List with thumbnail")
+        firstCell.tap()
+
+        app.buttons["note.photo"].press(forDuration: 1.2)
+        app.buttons["Remove Photo"].tap()
+        XCTAssertFalse(app.buttons["note.photo"].waitForExistence(timeout: 2))
+    }
+
+    func testMultiplePhotosStackAndTitlePhoto() throws {
+        try addPhotosToNewNote(count: 3)
+        let stack = app.buttons["note.photo"]
+        // The last added photo is shown on top once all three are processed.
+        expect(stack, value: "3 of 3", timeout: 10)
+        attachScreenshot(named: "12 Photo stack")
+
+        stack.swipeLeft()
+        XCTAssertEqual(stack.value as? String, "1 of 3")
+        stack.swipeRight()
+        XCTAssertEqual(stack.value as? String, "3 of 3")
+
+        // The first photo is the title photo; make the third one the title photo instead.
+        stack.press(forDuration: 1.2)
+        XCTAssertTrue(app.buttons["Set as Title Image"].waitForExistence(timeout: 2))
+        attachScreenshot(named: "13 Photo menu")
+        app.buttons["Set as Title Image"].tap()
+        XCTAssertEqual(stack.value as? String, "1 of 3", "the title photo is now first and on top")
+
+        stack.press(forDuration: 1.2)
+        XCTAssertFalse(app.buttons["Set as Title Image"].exists)
+        XCTAssertTrue(app.staticTexts["Title Image"].exists || app.buttons["Title Image"].exists)
+        app.buttons["Remove Photo"].tap()
+        XCTAssertEqual(stack.value as? String, "1 of 2")
+    }
+
     func testImageContextMenu() throws {
-        try addPhotoToNewNote()
+        try addPhotosToNewNote(count: 1)
 
         let image = app.buttons["note.photo"]
         image.press(forDuration: 1.2)
@@ -190,7 +203,7 @@ final class NotesUITests: XCTestCase {
     }
 
     func testPhotoOpensFullScreen() throws {
-        try addPhotoToNewNote()
+        try addPhotosToNewNote(count: 1)
         attachScreenshot(named: "10 Photo preview")
 
         app.buttons["note.photo"].tap()
@@ -215,6 +228,32 @@ final class NotesUITests: XCTestCase {
 
     // MARK: Helpers
 
+    /// Creates a note and adds `count` photos from the simulator's library.
+    private func addPhotosToNewNote(count: Int) throws {
+        createNote(title: "With photo", body: "")
+        app.buttons["Done"].tap()
+        app.buttons["More"].tap()
+        app.buttons["Add Photos"].tap()
+
+        // The system photo picker runs in its own process.
+        let picker = XCUIApplication(bundleIdentifier: "com.apple.mobileslideshow.photospicker")
+        let photos = picker.images.matching(identifier: "PXGGridLayout-Info")
+        guard photos.firstMatch.waitForExistence(timeout: 10), photos.count >= count else {
+            throw XCTSkip("The simulator's photo library has fewer than \(count) photos.")
+        }
+        for index in 0..<count {
+            photos.element(boundBy: index).tap()
+        }
+        picker.buttons["Add"].tap()
+        XCTAssertTrue(app.buttons["note.photo"].waitForExistence(timeout: 10))
+    }
+
+    private func expect(_ element: XCUIElement, value: String, timeout: TimeInterval) {
+        let predicate = NSPredicate(format: "value == %@", value)
+        let found = XCTNSPredicateExpectation(predicate: predicate, object: element)
+        XCTAssertEqual(XCTWaiter().wait(for: [found], timeout: timeout), .completed, "expected value \(value), got \(element.value ?? "nil")")
+    }
+
     private func typeSlowly(_ chunks: [String]) {
         for chunk in chunks {
             bodyField.typeText(chunk)
@@ -226,20 +265,6 @@ final class NotesUITests: XCTestCase {
         app.textViews["note.body"].exists ? app.textViews["note.body"] : app.textFields["note.body"]
     }
 
-    private func addPhotoToNewNote() throws {
-        createNote(title: "With photo", body: "")
-        app.buttons["Done"].tap()
-        app.buttons["More"].tap()
-        app.buttons["Add Photo"].tap()
-
-        let picker = XCUIApplication(bundleIdentifier: "com.apple.mobileslideshow.photospicker")
-        let photo = picker.images.matching(identifier: "PXGGridLayout-Info").firstMatch
-        guard photo.waitForExistence(timeout: 10) else {
-            throw XCTSkip("The simulator's photo library is empty.")
-        }
-        photo.tap()
-        XCTAssertTrue(app.buttons["note.photo"].waitForExistence(timeout: 10))
-    }
 
     private var firstCell: XCUIElement {
         app.cells.element(boundBy: 0)

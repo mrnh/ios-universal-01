@@ -18,7 +18,7 @@ enum NoteImageProcessor {
     /// Longest side of the thumbnail, in pixels.
     static let thumbnailPixelSize = 240
 
-    static func process(_ data: Data) throws -> NoteImage {
+    static func process(_ data: Data) throws -> ProcessedImage {
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
         guard let source = CGImageSourceCreateWithData(data as CFData, options),
               CGImageSourceGetCount(source) > 0
@@ -27,11 +27,11 @@ enum NoteImageProcessor {
         }
         let image = try jpeg(from: source, maxPixelSize: maxPixelSize, quality: 0.85)
         let thumbnail = try jpeg(from: source, maxPixelSize: thumbnailPixelSize, quality: 0.8)
-        return NoteImage(data: image, thumbnailData: thumbnail)
+        return ProcessedImage(data: image, thumbnailData: thumbnail)
     }
 
     /// Runs `process` off the main thread.
-    static func processInBackground(_ data: Data) async throws -> NoteImage {
+    static func processInBackground(_ data: Data) async throws -> ProcessedImage {
         try await Task.detached(priority: .userInitiated) {
             try process(data)
         }.value
