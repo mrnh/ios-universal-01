@@ -366,9 +366,12 @@ final class NotesUITests: XCTestCase {
         let url = app.textFields["link.url"]
         XCTAssertTrue(url.waitForExistence(timeout: 2))
         XCTAssertFalse(app.buttons["Add"].isEnabled, "nothing to add without an address")
+        url.tap()
         url.typeText("apple.com")
+        expect(url, value: "apple.com", timeout: 2)
         app.textFields["link.text"].tap()
         app.textFields["link.text"].typeText("Apple")
+        XCTAssertTrue(app.buttons["Add"].isEnabled)
         attachScreenshot(named: "18 Add link")
         app.buttons["Add"].tap()
         XCTAssertTrue(bodyField.waitForExistence(timeout: 2))
