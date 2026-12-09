@@ -7,33 +7,34 @@ struct FormattingBar: View {
     var body: some View {
         HStack(spacing: 4) {
             Menu {
-                Button("Title") { heading(1) }
-                Button("Heading") { heading(2) }
-                Button("Subheading") { heading(3) }
-                Button("Body") { heading(0) }
+                headingButton("Title", level: 1)
+                headingButton("Heading", level: 2)
+                headingButton("Subheading", level: 3)
+                headingButton("Body", level: 0)
             } label: {
                 Label("Text Style", systemImage: "textformat.size")
-                    .modifier(BarItem())
+                    .modifier(BarItem(isOn: state.headingLevel > 0))
             }
+            .accessibilityAddTraits(state.headingLevel > 0 ? .isSelected : [])
             .tint(.primary)
             // Menus opened near the bottom of the screen list their items in reverse
             // order by default; keep Title on top and Body at the bottom.
             .menuOrder(.fixed)
 
-            barButton("Bulleted List", systemImage: "list.bullet") {
+            barButton("Bulleted List", systemImage: "list.bullet", isOn: state.list == .bullet) {
                 MarkdownEditing.toggleList(.bullet, in: $0, selection: $1)
             }
-            barButton("Numbered List", systemImage: "list.number") {
+            barButton("Numbered List", systemImage: "list.number", isOn: state.list == .numbered) {
                 MarkdownEditing.toggleList(.numbered, in: $0, selection: $1)
             }
-            barButton("Checklist", systemImage: "checklist") {
+            barButton("Checklist", systemImage: "checklist", isOn: state.list == .task) {
                 MarkdownEditing.toggleList(.task, in: $0, selection: $1)
             }
-            barButton("Bold", systemImage: "bold") {
-                MarkdownEditing.toggleWrap("**", in: $0, selection: $1)
+            toggleButton("Bold", systemImage: "bold", isOn: state.isBold) {
+                controller.toggle(bold: true)
             }
-            barButton("Italic", systemImage: "italic") {
-                MarkdownEditing.toggleWrap("*", in: $0, selection: $1)
+            toggleButton("Italic", systemImage: "italic", isOn: state.isItalic) {
+                controller.toggle(bold: false)
             }
             Button {
                 controller.requestLink()
@@ -53,6 +54,34 @@ struct FormattingBar: View {
         .padding(.vertical, 4)
     }
 
+    private var state: FormatState { controller.state }
+
+    private func headingButton(_ title: LocalizedStringKey, level: Int) -> some View {
+        Button {
+            heading(level)
+        } label: {
+            if state.headingLevel == level {
+                Label(title, systemImage: "checkmark")
+            } else {
+                Text(title)
+            }
+        }
+    }
+
+    private func toggleButton(
+        _ title: LocalizedStringKey,
+        systemImage: String,
+        isOn: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .modifier(BarItem(isOn: isOn))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
     private func heading(_ level: Int) {
         controller.perform { MarkdownEditing.setHeading(level: level, in: $0, selection: $1) }
     }
@@ -60,25 +89,33 @@ struct FormattingBar: View {
     private func barButton(
         _ title: LocalizedStringKey,
         systemImage: String,
+        isOn: Bool = false,
         command: @escaping (String, Range<Int>) -> TextEdit
     ) -> some View {
-        Button {
+        toggleButton(title, systemImage: systemImage, isOn: isOn) {
             controller.perform(command)
-        } label: {
-            Label(title, systemImage: systemImage)
-                .modifier(BarItem())
         }
-        .buttonStyle(.plain)
     }
 }
 
 private struct BarItem: ViewModifier {
+    /// Whether the text at the cursor has this format: then the item is highlighted.
+    var isOn = false
+
     func body(content: Content) -> some View {
         content
             .labelStyle(.iconOnly)
-            .font(.body.weight(.medium))
-            .foregroundStyle(.primary)
+            .font(.body.weight(isOn ? .bold : .medium))
+            .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
             .frame(width: 44, height: 44)
+            .background {
+                if isOn {
+                    Circle()
+                        .fill(.tint.opacity(0.16))
+                        .frame(width: 36, height: 36)
+                }
+            }
             .contentShape(.rect)
+            .animation(.snappy(duration: 0.15), value: isOn)
     }
 }
