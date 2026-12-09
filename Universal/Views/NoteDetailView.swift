@@ -141,6 +141,11 @@ struct NoteDetailView: View {
                     save()
                 } onTapText: { offset in
                     beginEditingBody(at: offset)
+                } onTableAction: { line, action in
+                    withAnimation(.snappy) {
+                        note.setBody(MarkdownTableEditing.apply(action, toTableAt: line, in: note.body))
+                    }
+                    save()
                 }
             }
         }

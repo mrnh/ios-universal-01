@@ -35,6 +35,11 @@ extension MarkdownDocument {
                 text = items.map { MarkdownInline.plainText(from: $0.text) }.joined(separator: " ")
             case .code(_, let value):
                 text = value
+            case .table(let table):
+                text = ([table.header] + table.rows)
+                    .flatMap { $0.map { MarkdownInline.plainText(from: $0.text) } }
+                    .filter { !$0.isEmpty }
+                    .joined(separator: " ")
             case .thematicBreak:
                 continue
             }

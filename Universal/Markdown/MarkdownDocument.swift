@@ -19,6 +19,29 @@ struct MarkdownDocument: Equatable, Sendable {
         case quote(String)
         case code(language: String?, text: String)
         case thematicBreak
+        case table(Table)
+    }
+
+    /// A GitHub-style table: a header row, a delimiter row (`| --- | :-: |`) and body rows.
+    struct Table: Equatable, Sendable {
+        enum Alignment: Equatable, Sendable {
+            case leading, center, trailing
+        }
+
+        struct Cell: Equatable, Sendable {
+            var text: String
+            /// Where `text` sits in the source. Not part of equality.
+            var source = TextSource()
+
+            static func == (lhs: Self, rhs: Self) -> Bool { lhs.text == rhs.text }
+        }
+
+        var alignments: [Alignment]
+        var header: [Cell]
+        /// Body rows, each with exactly as many cells as the header.
+        var rows: [[Cell]]
+        /// Source line of the header row, counted from 0. Identifies the table for edits.
+        var line: Int = 0
     }
 
     struct ListItem: Equatable, Sendable {
@@ -119,6 +142,8 @@ private struct Parser {
                 index += 1
             } else if trimmed.hasPrefix(">") {
                 parseQuote()
+            } else if isTableStart(at: index) {
+                parseTable()
             } else if Self.listItem(in: line) != nil {
                 parseList()
             } else {
@@ -203,6 +228,7 @@ private struct Parser {
                 || Self.heading(in: trimmed) != nil
                 || Self.isThematicBreak(trimmed)
                 || trimmed.hasPrefix(">")
+                || isTableStart(at: index)
                 || Self.listItem(in: line) != nil {
                 break
             }
@@ -211,6 +237,49 @@ private struct Parser {
             index += 1
         }
         append(.paragraph(text.joined(separator: "\n")), starts)
+    }
+
+    // MARK: Tables
+
+    /// A table starts with a row containing a pipe, followed by a delimiter row
+    /// with the same number of cells.
+    private func isTableStart(at index: Int) -> Bool {
+        guard index + 1 < lines.count, lines[index].contains("|") else { return false }
+        let header = MarkdownTableSyntax.cells(in: lines[index])
+        guard let alignments = MarkdownTableSyntax.alignments(in: lines[index + 1]) else { return false }
+        return header.count == alignments.count
+    }
+
+    private mutating func parseTable() {
+        let line = index
+        let alignments = MarkdownTableSyntax.alignments(in: lines[index + 1]) ?? []
+        let header = cells(at: index, count: alignments.count)
+        index += 2
+
+        var rows: [[MarkdownDocument.Table.Cell]] = []
+        while index < lines.count {
+            let trimmed = lines[index].trimmingCharacters(in: .whitespaces)
+            guard !trimmed.isEmpty, trimmed.contains("|") else { break }
+            rows.append(cells(at: index, count: alignments.count))
+            index += 1
+        }
+        append(.table(.init(alignments: alignments, header: header, rows: rows, line: line)), nil)
+    }
+
+    /// The cells of a row, padded or cut to `count`.
+    private func cells(at lineIndex: Int, count: Int) -> [MarkdownDocument.Table.Cell] {
+        let line = lines[lineIndex]
+        var result = MarkdownTableSyntax.cells(in: line).prefix(count).map { cell in
+            MarkdownDocument.Table.Cell(
+                text: cell.text,
+                source: .init(lineStarts: [LineStart(line: lineIndex, column: cell.column)])
+            )
+        }
+        while result.count < count {
+            // Missing cells are empty; a tap on one edits the end of the row.
+            result.append(.init(text: "", source: .init(lineStarts: [LineStart(line: lineIndex, column: line.count)])))
+        }
+        return Array(result)
     }
 
     // MARK: Single-line recognizers
