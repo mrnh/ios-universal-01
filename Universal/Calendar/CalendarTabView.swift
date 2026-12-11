@@ -16,10 +16,8 @@ struct CalendarTabView: View {
     var body: some View {
         NavigationStack {
             content
-                .navigationTitle(model.authorization == .fullAccess
-                                 ? formatter.weekTitle(weekStart: model.weekStart)
-                                 : String(localized: "Calendar"))
-                .navigationSubtitle(model.authorization == .fullAccess ? formatter.weekNumberLabel(weekStart: model.weekStart) : "")
+                // The week view shows month and week number in the bar below the grid instead.
+                .navigationTitle(model.authorization == .fullAccess ? "" : String(localized: "Calendar"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     if model.authorization == .fullAccess { weekToolbar }
@@ -84,25 +82,31 @@ struct CalendarTabView: View {
                              selectedEventID: model.selectedEventID,
                              onSelect: { event in withAnimation(.snappy(duration: 0.2)) { model.toggleSelection(of: event) } },
                              onDeselect: { withAnimation(.snappy(duration: 0.2)) { model.clearSelection() } },
-                             onNextWeek: { withAnimation(.snappy) { model.showNextWeek() } },
-                             onPreviousWeek: { withAnimation(.snappy) { model.showPreviousWeek() } })
+                             onNextWeek: { changeWeek { model.showNextWeek() } },
+                             onPreviousWeek: { changeWeek { model.showPreviousWeek() } })
                     .padding(.trailing, 4)
+                    // A new identity per week lets the old week slide out and the new one slide in.
+                    .id(model.weekStart)
+                    .transition(.push(from: model.weekMoveDirection > 0 ? .trailing : .leading))
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("week.grid")
-                EventPreviewBar(event: model.selectedEvent)
+                    .frame(maxHeight: .infinity)
+                    .clipped()
+                EventPreviewBar(event: model.selectedEvent,
+                                weekTitle: formatter.weekTitle(weekStart: model.weekStart),
+                                weekNumber: formatter.weekNumberLabel(weekStart: model.weekStart))
             }
         }
     }
 
+    /// Runs a week change with the slide animation.
+    private func changeWeek(_ change: () -> Void) {
+        withAnimation(.smooth(duration: 0.35)) { change() }
+    }
+
     @ToolbarContentBuilder
     private var weekToolbar: some ToolbarContent {
-        ToolbarItemGroup(placement: .topBarLeading) {
-            Button {
-                withAnimation(.snappy) { model.showPreviousWeek() }
-            } label: {
-                Label("Previous Week", systemImage: "chevron.left")
-            }
-            .accessibilityIdentifier("week.previous")
+        ToolbarItem(placement: .topBarLeading) {
             Button {
                 isShowingCalendarList = true
             } label: {
@@ -113,15 +117,31 @@ struct CalendarTabView: View {
             .accessibilityIdentifier("week.calendars")
             .accessibilityValue(model.isFiltering ? String(localized: "Some calendars hidden") : "")
         }
-        ToolbarItemGroup(placement: .topBarTrailing) {
+        // "Today" stands on its own in the middle, apart from the arrows.
+        ToolbarItem(placement: .principal) {
             if !model.isShowingCurrentWeek {
-                Button("Today") {
-                    withAnimation(.snappy) { model.showCurrentWeek() }
+                Button {
+                    changeWeek { model.showCurrentWeek() }
+                } label: {
+                    Label("Today", systemImage: "arrow.uturn.backward")
+                        .labelStyle(.titleAndIcon)
+                        .font(.subheadline.weight(.semibold))
                 }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
                 .accessibilityIdentifier("week.today")
+                .transition(.opacity.combined(with: .scale(scale: 0.9)))
             }
+        }
+        ToolbarItemGroup(placement: .topBarTrailing) {
             Button {
-                withAnimation(.snappy) { model.showNextWeek() }
+                changeWeek { model.showPreviousWeek() }
+            } label: {
+                Label("Previous Week", systemImage: "chevron.left")
+            }
+            .accessibilityIdentifier("week.previous")
+            Button {
+                changeWeek { model.showNextWeek() }
             } label: {
                 Label("Next Week", systemImage: "chevron.right")
             }

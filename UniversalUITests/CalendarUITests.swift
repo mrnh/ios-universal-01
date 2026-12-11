@@ -33,7 +33,9 @@ final class CalendarUITests: XCTestCase {
         XCTAssertFalse(app.buttons["week.today"].exists, "no Today button on the current week")
         attach(app, "Week")
 
-        XCTAssertTrue(app.staticTexts["week.preview.empty"].exists, "the bar shows a hint before anything is selected")
+        XCTAssertTrue(app.staticTexts["week.preview.month"].exists, "without a selection the bar shows the month")
+        XCTAssertTrue(app.staticTexts["week.preview.weekNumber"].label.hasPrefix("Week "), "and the week number")
+        XCTAssertFalse(app.navigationBars.staticTexts["week.preview.month"].exists)
         app.buttons["week.event.book-3"].tap()
         XCTAssertTrue(app.buttons["week.preview"].waitForExistence(timeout: 2), "tapping an event fills the bar")
         XCTAssertFalse(app.staticTexts["calendar.detail.title"].exists, "and does not open the details yet")
@@ -67,15 +69,19 @@ final class CalendarUITests: XCTestCase {
         XCTAssertTrue(app.buttons["week.allDay.offsite"].isSelected)
 
         app.buttons["week.allDay.offsite"].tap()
-        XCTAssertTrue(app.staticTexts["week.preview.empty"].waitForExistence(timeout: 2), "tapping it again clears the selection")
+        XCTAssertTrue(app.staticTexts["week.preview.month"].waitForExistence(timeout: 2), "tapping it again clears the selection")
     }
 
     func testSwitchingWeeks() {
         let app = launch(sample: "fullAccess")
         XCTAssertTrue(app.buttons["week.event.book-3"].waitForExistence(timeout: 2))
 
+        let thisWeek = app.staticTexts["week.preview.weekNumber"].label
         app.buttons["week.next"].tap()
         XCTAssertTrue(app.buttons["week.today"].waitForExistence(timeout: 2))
+        XCTAssertNotEqual(app.staticTexts["week.preview.weekNumber"].label, thisWeek, "the bar follows the week")
+        XCTAssertLessThan(app.buttons["week.today"].frame.maxX, app.buttons["week.previous"].frame.minX - 20,
+                          "Today stands apart from the arrows")
         XCTAssertFalse(app.buttons["week.event.book-3"].exists, "next week has no sample events")
         attach(app, "Next week")
 

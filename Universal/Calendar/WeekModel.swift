@@ -18,6 +18,9 @@ final class WeekModel {
     /// Calendars the user chose to hide. Stored, so new calendars show up by default.
     private(set) var hiddenCalendarIDs: Set<String>
 
+    /// Direction of the last week change: 1 = forward in time, -1 = back. Drives the slide animation.
+    private(set) var weekMoveDirection = 1
+
     /// The event the user tapped in the grid, shown in the bar below it.
     private(set) var selectedEventID: String?
 
@@ -116,13 +119,16 @@ final class WeekModel {
 
     func showCurrentWeek() {
         selectedEventID = nil
-        weekStart = calendar.startOfWeek(for: now())
+        let current = calendar.startOfWeek(for: now())
+        weekMoveDirection = current >= weekStart ? 1 : -1
+        weekStart = current
         refresh()
     }
 
     private func moveWeek(by weeks: Int) {
         guard let start = calendar.date(byAdding: .weekOfYear, value: weeks, to: weekStart) else { return }
         selectedEventID = nil
+        weekMoveDirection = weeks >= 0 ? 1 : -1
         weekStart = calendar.startOfWeek(for: start)
         refresh()
     }
