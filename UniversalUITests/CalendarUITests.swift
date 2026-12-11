@@ -157,27 +157,39 @@ final class CalendarUITests: XCTestCase {
     }
 
     /// The real EventKit path: the system prompt appears and full access shows the week.
-    /// The simulator's calendar permission for the app should be reset before the run.
+    /// The permission is reset first, so the prompt shows on every run and on any simulator.
     func testRealPermissionPrompt() {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let alert = springboard.alerts.firstMatch
+        // A prompt left over from an earlier, interrupted run would cover the app: answer it first.
+        if alert.waitForExistence(timeout: 1) {
+            alert.buttons.element(boundBy: alert.buttons.count - 1).tap()
+        }
+
         let app = XCUIApplication()
+        app.resetAuthorizationStatus(for: .calendar)
         app.launchArguments = ["-ui-testing"]
         app.launch()
         app.tabBars.buttons["Calendar"].tap()
 
         let allow = app.buttons["calendar.allowAccess"]
-        if allow.waitForExistence(timeout: 2) {
-            allow.tap()
-            let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-            let alert = springboard.alerts.firstMatch
-            XCTAssertTrue(alert.waitForExistence(timeout: 5), "the system asks for calendar access")
-            attach(springboard, "System prompt")
-            // The simulator may run in English or German.
-            let allowFull = alert.buttons.matching(NSPredicate(
-                format: "label == 'Allow Full Access' OR label == 'Vollen Zugriff erlauben'"
-            )).firstMatch
-            XCTAssertTrue(allowFull.exists, "the prompt offers full access")
-            allowFull.tap()
+        XCTAssertTrue(allow.waitForExistence(timeout: 5), "a fresh permission state asks first")
+
+        // The prompt can take several seconds after a reset, and a tap during the tab switch
+        // animation can get lost, so tap again only if the button is still there and free.
+        for _ in 0..<2 where !alert.exists {
+            if allow.isHittable { allow.tap() }
+            _ = alert.waitForExistence(timeout: 15)
         }
+        XCTAssertTrue(alert.exists, "the system asks for calendar access")
+        attach(springboard, "System prompt")
+
+        // The simulator may run in English or German.
+        let allowFull = alert.buttons.matching(NSPredicate(
+            format: "label == 'Allow Full Access' OR label == 'Vollen Zugriff erlauben'"
+        )).firstMatch
+        XCTAssertTrue(allowFull.exists, "the prompt offers full access")
+        allowFull.tap()
 
         XCTAssertTrue(app.buttons["week.next"].waitForExistence(timeout: 5), "with full access the tab shows the week")
         attach(app, "Real calendars")
