@@ -6,5 +6,6 @@ import WidgetKit
 struct UniversalWidgetBundle: WidgetBundle {
     var body: some Widget {
         CardWidget()
+        GitHubStreakWidget()
     }
 }
