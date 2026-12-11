@@ -4,6 +4,10 @@ import SwiftUI
 /// Everything fits on one screen: the hour range shrinks to the screen height instead of scrolling.
 struct WeekGridView: View {
     let layout: WeekLayout
+    var selectedEventID: String?
+    var onSelect: (CalendarEvent) -> Void = { _ in }
+    /// A tap on empty space in the grid.
+    var onDeselect: () -> Void = {}
     var onNextWeek: () -> Void = {}
     var onPreviousWeek: () -> Void = {}
 
@@ -31,6 +35,7 @@ struct WeekGridView: View {
             }
         }
         .contentShape(Rectangle())
+        .onTapGesture { onDeselect() }
         .simultaneousGesture(
             DragGesture(minimumDistance: 24).onEnded { value in
                 let dx = value.translation.width
@@ -81,13 +86,14 @@ struct WeekGridView: View {
                 .frame(width: gutterWidth, height: allDayRowHeight)
                 .accessibilityHidden(true)
             ForEach(layout.allDayBars.filter { $0.row < barRows }) { bar in
-                NavigationLink(value: bar.event) {
-                    AllDayChip(bar: bar)
+                Button { onSelect(bar.event) } label: {
+                    AllDayChip(bar: bar, isSelected: bar.event.id == selectedEventID)
                 }
                 .buttonStyle(.plain)
                 .frame(width: CGFloat(bar.lastDay - bar.firstDay + 1) * columnWidth - 2, height: allDayRowHeight - 2)
                 .offset(x: gutterWidth + CGFloat(bar.firstDay) * columnWidth + 1, y: CGFloat(bar.row) * allDayRowHeight + 1)
                 .accessibilityIdentifier("week.allDay.\(bar.event.id)")
+                .accessibilityAddTraits(bar.event.id == selectedEventID ? .isSelected : [])
             }
             if needed > maxAllDayRows {
                 ForEach(0..<layout.days.count, id: \.self) { day in
@@ -146,14 +152,17 @@ struct WeekGridView: View {
                     let laneWidth = columnWidth / CGFloat(block.laneCount)
                     let top = CGFloat((block.startMinute - firstMinute) / 60) * hourHeight
                     let height = CGFloat((block.endMinute - block.startMinute) / 60) * hourHeight
-                    NavigationLink(value: block.event) {
-                        TimedEventBlock(block: block, height: height, width: laneWidth)
+                    let isSelected = block.event.id == selectedEventID
+                    Button { onSelect(block.event) } label: {
+                        TimedEventBlock(block: block, height: height, width: laneWidth, isSelected: isSelected)
                     }
                     .buttonStyle(.plain)
                     .frame(width: max(laneWidth - 1.5, 4), height: max(height - 1, 6))
                     .offset(x: gutterWidth + CGFloat(block.dayIndex) * columnWidth + CGFloat(block.lane) * laneWidth + 1,
                             y: top + 0.5)
+                    .zIndex(isSelected ? 1 : 0)
                     .accessibilityIdentifier("week.event.\(block.id)")
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
                 }
 
                 // Current time.
@@ -183,6 +192,7 @@ private struct TimedEventBlock: View {
     let block: WeekLayout.TimedBlock
     let height: CGFloat
     let width: CGFloat
+    var isSelected = false
 
     var body: some View {
         let color = block.event.calendarColor
@@ -190,11 +200,12 @@ private struct TimedEventBlock: View {
             if height >= 28 && width >= 34 && !block.continuesFromPreviousDay {
                 Text(block.event.start.formatted(date: .omitted, time: .shortened))
                     .font(.system(size: 8, weight: .medium).monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(isSelected ? AnyShapeStyle(.white.opacity(0.85)) : AnyShapeStyle(.secondary))
                     .lineLimit(1)
             }
             Text(block.event.displayTitle)
                 .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(isSelected ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
                 .lineLimit(nil)
                 .minimumScaleFactor(0.7)
         }
@@ -202,13 +213,21 @@ private struct TimedEventBlock: View {
         .padding(.trailing, 1)
         .padding(.top, 1.5)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(color.opacity(0.22), in: RoundedRectangle(cornerRadius: 3))
+        .background(isSelected ? color : color.opacity(0.22), in: RoundedRectangle(cornerRadius: 3))
         .overlay(alignment: .leading) {
             UnevenRoundedRectangle(topLeadingRadius: 3, bottomLeadingRadius: 3)
                 .fill(color)
                 .frame(width: 2)
         }
-        .clipped()
+        .clipShape(RoundedRectangle(cornerRadius: 3))
+        .overlay {
+            if isSelected {
+                RoundedRectangle(cornerRadius: 3).strokeBorder(.background, lineWidth: 1)
+            }
+        }
+        .shadow(color: isSelected ? color.opacity(0.6) : .clear, radius: 4, y: 1)
+        .scaleEffect(isSelected ? 1.04 : 1)
+        .animation(.snappy(duration: 0.2), value: isSelected)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(block.event.displayTitle), \(CalendarEventFormatter().whenLabel(for: block.event, now: .now)), \(block.event.calendarName)")
@@ -218,6 +237,7 @@ private struct TimedEventBlock: View {
 /// One all-day event as a bar across the days it covers. A square end means it goes on in the next or previous week.
 private struct AllDayChip: View {
     let bar: WeekLayout.AllDayBar
+    var isSelected = false
 
     var body: some View {
         let start: CGFloat = bar.continuesFromPreviousWeek ? 0 : 3
@@ -231,8 +251,16 @@ private struct AllDayChip: View {
             .background(
                 UnevenRoundedRectangle(topLeadingRadius: start, bottomLeadingRadius: start,
                                        bottomTrailingRadius: end, topTrailingRadius: end)
-                    .fill(bar.event.calendarColor.opacity(0.85))
+                    .fill(bar.event.calendarColor.opacity(isSelected ? 1 : 0.85))
             )
+            .overlay {
+                if isSelected {
+                    UnevenRoundedRectangle(topLeadingRadius: start, bottomLeadingRadius: start,
+                                           bottomTrailingRadius: end, topTrailingRadius: end)
+                        .strokeBorder(.primary.opacity(0.7), lineWidth: 1.5)
+                }
+            }
+            .shadow(color: isSelected ? bar.event.calendarColor.opacity(0.6) : .clear, radius: 4, y: 1)
             .contentShape(Rectangle())
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(bar.event.displayTitle), \(String(localized: "All day")), \(bar.event.calendarName)")

@@ -79,12 +79,18 @@ struct CalendarTabView: View {
                 Text("A restriction on this iPhone, such as Screen Time, blocks access to calendars.")
             }
         case .fullAccess:
-            WeekGridView(layout: model.layout,
-                         onNextWeek: { withAnimation(.snappy) { model.showNextWeek() } },
-                         onPreviousWeek: { withAnimation(.snappy) { model.showPreviousWeek() } })
-                .padding(.trailing, 4)
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("week.grid")
+            VStack(spacing: 6) {
+                WeekGridView(layout: model.layout,
+                             selectedEventID: model.selectedEventID,
+                             onSelect: { event in withAnimation(.snappy(duration: 0.2)) { model.toggleSelection(of: event) } },
+                             onDeselect: { withAnimation(.snappy(duration: 0.2)) { model.clearSelection() } },
+                             onNextWeek: { withAnimation(.snappy) { model.showNextWeek() } },
+                             onPreviousWeek: { withAnimation(.snappy) { model.showPreviousWeek() } })
+                    .padding(.trailing, 4)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("week.grid")
+                EventPreviewBar(event: model.selectedEvent)
+            }
         }
     }
 

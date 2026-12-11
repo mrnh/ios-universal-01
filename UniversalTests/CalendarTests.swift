@@ -394,6 +394,46 @@ struct WeekModelTests {
         #expect(!model.layout.timedBlocks.isEmpty)
     }
 
+    @Test func selectingAnEventAndTappingItAgain() throws {
+        let model = makeModel(SampleCalendarProvider(events: sample))
+        model.refresh()
+        let book = try #require(model.layout.timedBlocks.first { $0.event.id == "book" }?.event)
+        let offsite = try #require(model.layout.allDayBars.first { $0.event.id == "offsite" }?.event)
+
+        model.toggleSelection(of: book)
+        #expect(model.selectedEvent == book)
+
+        model.toggleSelection(of: offsite)
+        #expect(model.selectedEvent == offsite, "all-day events can be selected too")
+
+        model.toggleSelection(of: offsite)
+        #expect(model.selectedEvent == nil)
+    }
+
+    @Test func changingWeekClearsTheSelection() throws {
+        let model = makeModel(SampleCalendarProvider(events: sample))
+        model.refresh()
+        model.toggleSelection(of: try #require(model.layout.timedBlocks.first?.event))
+
+        model.showNextWeek()
+        model.showPreviousWeek()
+
+        #expect(model.selectedEventID == nil)
+    }
+
+    @Test func hidingTheSelectedEventsCalendarHidesThePreview() throws {
+        let model = makeModel(SampleCalendarProvider(events: sample))
+        model.refresh()
+        let book = try #require(model.layout.timedBlocks.first { $0.event.id == "book" }?.event)
+        model.toggleSelection(of: book)
+
+        model.setVisible(false, for: try #require(model.calendars.first { $0.id == "friends" }))
+        #expect(model.selectedEvent == nil)
+
+        model.showAllCalendars()
+        #expect(model.selectedEvent == book, "the selection comes back with its calendar")
+    }
+
     @Test func failingRequestKeepsStateAndShowsError() async {
         let model = WeekModel(provider: FailingProvider(), calendar: calendar, defaults: freshDefaults(), now: { date(9, 12) })
 

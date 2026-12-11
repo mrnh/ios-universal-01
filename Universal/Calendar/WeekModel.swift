@@ -18,6 +18,9 @@ final class WeekModel {
     /// Calendars the user chose to hide. Stored, so new calendars show up by default.
     private(set) var hiddenCalendarIDs: Set<String>
 
+    /// The event the user tapped in the grid, shown in the bar below it.
+    private(set) var selectedEventID: String?
+
     /// UserDefaults key for `hiddenCalendarIDs`.
     static let hiddenCalendarsKey = "calendar.hiddenCalendarIDs"
 
@@ -90,16 +93,36 @@ final class WeekModel {
         refresh()
     }
 
+    // MARK: Selection
+
+    /// The selected event, as long as it is still on screen (not hidden or deleted meanwhile).
+    var selectedEvent: CalendarEvent? {
+        guard let id = selectedEventID else { return nil }
+        return layout.timedBlocks.first { $0.event.id == id }?.event
+            ?? layout.allDayBars.first { $0.event.id == id }?.event
+    }
+
+    /// Selects `event`, or clears the selection when it is already selected.
+    func toggleSelection(of event: CalendarEvent) {
+        selectedEventID = selectedEventID == event.id ? nil : event.id
+    }
+
+    func clearSelection() {
+        selectedEventID = nil
+    }
+
     func showNextWeek() { moveWeek(by: 1) }
     func showPreviousWeek() { moveWeek(by: -1) }
 
     func showCurrentWeek() {
+        selectedEventID = nil
         weekStart = calendar.startOfWeek(for: now())
         refresh()
     }
 
     private func moveWeek(by weeks: Int) {
         guard let start = calendar.date(byAdding: .weekOfYear, value: weeks, to: weekStart) else { return }
+        selectedEventID = nil
         weekStart = calendar.startOfWeek(for: start)
         refresh()
     }
