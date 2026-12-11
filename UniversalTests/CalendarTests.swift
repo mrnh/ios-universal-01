@@ -303,6 +303,20 @@ struct WeekModelTests {
         #expect(model.weekStart == date(7))
     }
 
+    @Test func remembersTheDirectionOfTheLastWeekChange() {
+        let model = makeModel(SampleCalendarProvider(events: sample))
+        model.refresh()
+
+        model.showNextWeek()
+        #expect(model.weekMoveDirection == 1)
+        model.showCurrentWeek()
+        #expect(model.weekMoveDirection == -1, "back to today from a later week goes backwards")
+        model.showPreviousWeek()
+        #expect(model.weekMoveDirection == -1)
+        model.showCurrentWeek()
+        #expect(model.weekMoveDirection == 1)
+    }
+
     @Test func loadsNothingWithoutAccess() {
         let model = makeModel(SampleCalendarProvider(authorization: .denied, events: sample))
         model.refresh()

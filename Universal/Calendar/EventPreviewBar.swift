@@ -1,9 +1,11 @@
 import SwiftUI
 
 /// A small bar under the week grid with the selected event's key facts.
-/// Tapping it opens the full details; without a selection it shows a hint.
+/// Tapping it opens the full details; without a selection it shows the month and week number.
 struct EventPreviewBar: View {
     let event: CalendarEvent?
+    var weekTitle: String = ""
+    var weekNumber: String = ""
 
     private let formatter = CalendarEventFormatter()
 
@@ -17,12 +19,20 @@ struct EventPreviewBar: View {
                 .accessibilityIdentifier("week.preview")
                 .accessibilityHint(String(localized: "Shows all details"))
             } else {
-                Text("Tap an event to see its details here.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: Self.height)
-                    .accessibilityIdentifier("week.preview.empty")
+                VStack(spacing: 3) {
+                    Text(weekTitle)
+                        .font(.headline)
+                        .accessibilityIdentifier("week.preview.month")
+                    Text(weekNumber)
+                        .font(.subheadline)
+                        .accessibilityIdentifier("week.preview.weekNumber")
+                }
+                .foregroundStyle(.secondary)
+                .contentTransition(.numericText())
+                .frame(maxWidth: .infinity)
+                .frame(height: Self.height)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("week.preview.empty")
             }
         }
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
@@ -35,7 +45,7 @@ struct EventPreviewBar: View {
     }
 
     /// Fixed height, so the grid above does not jump when an event is selected.
-    static let height: CGFloat = 62
+    static let height: CGFloat = 80
 
     private func content(for event: CalendarEvent) -> some View {
         HStack(spacing: 10) {
@@ -43,19 +53,19 @@ struct EventPreviewBar: View {
                 .fill(event.calendarColor)
                 .frame(width: 4)
                 .padding(.vertical, 10)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(event.displayTitle)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.headline)
                     .lineLimit(1)
                     .accessibilityIdentifier("week.preview.title")
                 Text(formatter.whenLabel(for: event, now: .now))
-                    .font(.caption)
+                    .font(.subheadline)
                     .monospacedDigit()
                     .lineLimit(1)
                     .accessibilityIdentifier("week.preview.time")
                 if let location = event.location {
                     Label(location, systemImage: "mappin.and.ellipse")
-                        .font(.caption)
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .accessibilityIdentifier("week.preview.location")
@@ -79,7 +89,7 @@ struct EventPreviewBar: View {
         VStack {
             Spacer()
             EventPreviewBar(event: SampleCalendarProvider.sampleWeek()[5])
-            EventPreviewBar(event: nil)
+            EventPreviewBar(event: nil, weekTitle: "December 2026", weekNumber: "Week 51")
         }
     }
 }
