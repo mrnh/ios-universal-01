@@ -33,13 +33,41 @@ final class CalendarUITests: XCTestCase {
         XCTAssertFalse(app.buttons["week.today"].exists, "no Today button on the current week")
         attach(app, "Week")
 
+        XCTAssertTrue(app.staticTexts["week.preview.empty"].exists, "the bar shows a hint before anything is selected")
         app.buttons["week.event.book-3"].tap()
+        XCTAssertTrue(app.buttons["week.preview"].waitForExistence(timeout: 2), "tapping an event fills the bar")
+        XCTAssertFalse(app.staticTexts["calendar.detail.title"].exists, "and does not open the details yet")
+        XCTAssertTrue(app.buttons["week.event.book-3"].isSelected, "the tapped event is highlighted")
+        XCTAssertTrue(hasText("Book Club", in: app.buttons["week.preview"]))
+        XCTAssertTrue(hasText("19:00", in: app.buttons["week.preview"]) || hasText("7:00", in: app.buttons["week.preview"]))
+        attach(app, "Selected")
+
+        app.buttons["week.preview"].tap()
         XCTAssertTrue(app.staticTexts["calendar.detail.title"].waitForExistence(timeout: 2))
         XCTAssertEqual(app.staticTexts["calendar.detail.title"].label, "Book Club")
         XCTAssertTrue(hasText("Friends", in: app), "calendar name")
         XCTAssertTrue(hasText("Chapter 4 to 7.", in: app), "notes")
         XCTAssertTrue(hasText("Alex", in: app), "organizer")
         attach(app, "Details")
+    }
+
+    func testSelectingShowsPlaceAndCanBeCleared() {
+        let app = launch(sample: "fullAccess")
+        XCTAssertTrue(app.buttons["week.event.dentist-1"].waitForExistence(timeout: 2))
+
+        app.buttons["week.event.dentist-1"].tap()
+        let bar = app.buttons["week.preview"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 2))
+        XCTAssertTrue(hasText("Dentist", in: bar))
+        XCTAssertTrue(hasText("Hauptstraße 12, Berlin", in: bar), "place")
+
+        app.buttons["week.allDay.offsite"].tap()
+        XCTAssertTrue(hasText("Team Offsite", in: bar), "another tap switches the selection")
+        XCTAssertFalse(app.buttons["week.event.dentist-1"].isSelected)
+        XCTAssertTrue(app.buttons["week.allDay.offsite"].isSelected)
+
+        app.buttons["week.allDay.offsite"].tap()
+        XCTAssertTrue(app.staticTexts["week.preview.empty"].waitForExistence(timeout: 2), "tapping it again clears the selection")
     }
 
     func testSwitchingWeeks() {
@@ -162,8 +190,9 @@ final class CalendarUITests: XCTestCase {
     }
 
     /// Whether any element shows `text`, also inside combined labels such as "Calendar, Friends".
-    private func hasText(_ text: String, in app: XCUIApplication) -> Bool {
-        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch.exists
+    private func hasText(_ text: String, in app: XCUIElement) -> Bool {
+        if app.label.contains(text) { return true }
+        return app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch.exists
     }
 
     private func attach(_ app: XCUIApplication, _ name: String) {
