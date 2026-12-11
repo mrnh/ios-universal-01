@@ -32,6 +32,8 @@ protocol CalendarProvider: AnyObject {
     func requestFullAccess() async throws -> Bool
     /// Every event that overlaps the range `start..<end`, from all calendars.
     func events(from start: Date, to end: Date) -> [CalendarEvent]
+    /// All calendars that can hold events, sorted by account and title.
+    func calendars() -> [CalendarInfo]
     /// Calls `handler` whenever the calendar database changes.
     func observeChanges(_ handler: @escaping @MainActor () -> Void)
 }
@@ -63,6 +65,20 @@ final class EventKitCalendarProvider: CalendarProvider {
         // nil calendars = all calendars the user has, from every account.
         let predicate = store.predicateForEvents(withStart: start, end: end, calendars: nil)
         return store.events(matching: predicate).map(CalendarEvent.init(event:))
+    }
+
+    func calendars() -> [CalendarInfo] {
+        guard authorization == .fullAccess else { return [] }
+        return store.calendars(for: .event)
+            .map { calendar in
+                CalendarInfo(
+                    id: calendar.calendarIdentifier,
+                    title: calendar.title,
+                    color: calendar.cgColor.map { Color(cgColor: $0) } ?? .accentColor,
+                    account: calendar.source?.title ?? ""
+                )
+            }
+            .sortedForDisplay()
     }
 
     func observeChanges(_ handler: @escaping @MainActor () -> Void) {
@@ -97,8 +113,20 @@ extension CalendarEvent {
             isRecurring: event.hasRecurrenceRules,
             organizer: organizer?.nilIfBlank,
             attendeeCount: event.attendees?.count ?? 0,
-            timeZone: event.timeZone
+            timeZone: event.timeZone,
+            calendarID: event.calendar?.calendarIdentifier ?? ""
         )
+    }
+}
+
+extension [CalendarInfo] {
+    /// Sorted by account, then calendar title, the way the Calendar app lists them.
+    func sortedForDisplay() -> [CalendarInfo] {
+        sorted {
+            let byAccount = $0.account.localizedStandardCompare($1.account)
+            if byAccount != .orderedSame { return byAccount == .orderedAscending }
+            return $0.title.localizedStandardCompare($1.title) == .orderedAscending
+        }
     }
 }
 

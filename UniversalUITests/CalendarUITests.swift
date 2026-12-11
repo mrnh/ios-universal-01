@@ -60,6 +60,33 @@ final class CalendarUITests: XCTestCase {
         XCTAssertTrue(app.buttons["week.event.book-3"].waitForExistence(timeout: 2), "swiping right goes back")
     }
 
+    func testHidingACalendar() {
+        let app = launch(sample: "fullAccess")
+        XCTAssertTrue(app.buttons["week.event.book-3"].waitForExistence(timeout: 2))
+
+        app.buttons["week.calendars"].tap()
+        let friends = app.buttons["calendars.row.friends"]
+        XCTAssertTrue(friends.waitForExistence(timeout: 2))
+        XCTAssertTrue(app.buttons["calendars.row.work"].exists)
+        XCTAssertTrue(app.staticTexts["GOOGLE"].exists || app.staticTexts["Google"].exists, "grouped by account")
+        friends.tap()
+        XCTAssertEqual(friends.value as? String, "Hidden")
+        XCTAssertTrue(app.buttons["calendars.showAll"].exists)
+        attach(app, "Calendars")
+        app.buttons["calendars.done"].tap()
+
+        XCTAssertTrue(app.buttons["week.event.dentist-1"].waitForExistence(timeout: 2), "other calendars stay")
+        XCTAssertFalse(app.buttons["week.event.book-3"].exists, "Friends events are hidden")
+        XCTAssertFalse(app.buttons["week.event.party-4"].exists)
+        attach(app, "Week without Friends")
+
+        app.buttons["week.calendars"].tap()
+        XCTAssertTrue(app.buttons["calendars.showAll"].waitForExistence(timeout: 2))
+        app.buttons["calendars.showAll"].tap()
+        app.buttons["calendars.done"].tap()
+        XCTAssertTrue(app.buttons["week.event.book-3"].waitForExistence(timeout: 2))
+    }
+
     func testAllowAccessShowsEvents() {
         let app = launch(sample: "notDetermined")
 

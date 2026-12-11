@@ -13,6 +13,14 @@ private func date(_ day: Int, _ hour: Int = 0, _ minute: Int = 0, month: Int = 1
     makeCalendar().date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute))!
 }
 
+/// An empty UserDefaults store of its own for each test.
+private func freshDefaults() -> UserDefaults {
+    let name = "tests.calendar.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: name)!
+    defaults.removePersistentDomain(forName: name)
+    return defaults
+}
+
 private func event(_ id: String, start: Date, end: Date, allDay: Bool = false, title: String = "Event") -> CalendarEvent {
     CalendarEvent(id: id, title: title, start: start, end: end, isAllDay: allDay, calendarName: "Work", calendarColor: .blue)
 }
@@ -256,10 +264,10 @@ struct WeekLayoutTests {
 struct WeekModelTests {
     private let calendar = makeCalendar()
 
-    private func makeModel(_ provider: SampleCalendarProvider) -> WeekModel {
+    private func makeModel(_ provider: SampleCalendarProvider, defaults: UserDefaults = freshDefaults()) -> WeekModel {
         var german = makeCalendar()
         german.firstWeekday = 2
-        return WeekModel(provider: provider, calendar: german, now: { date(9, 12) })
+        return WeekModel(provider: provider, calendar: german, defaults: defaults, now: { date(9, 12) })
     }
 
     private var sample: [CalendarEvent] {
@@ -334,8 +342,60 @@ struct WeekModelTests {
         #expect(model.layout.timedBlocks.map(\.event.id) == ["new"])
     }
 
+    @Test func listsCalendarsByAccount() {
+        let model = makeModel(SampleCalendarProvider(events: sample))
+        model.refresh()
+
+        #expect(model.calendars.map(\.title) == ["Work", "Friends", "Personal", "Travel"])
+        #expect(model.calendars.map(\.account) == ["Google", "iCloud", "iCloud", "iCloud"])
+        #expect(!model.isFiltering)
+    }
+
+    @Test func hidingACalendarRemovesItsEvents() {
+        let model = makeModel(SampleCalendarProvider(events: sample))
+        model.refresh()
+        let friends = try! #require(model.calendars.first { $0.title == "Friends" })
+
+        model.setVisible(false, for: friends)
+
+        #expect(!model.isVisible(friends))
+        #expect(model.isFiltering)
+        #expect(!model.layout.timedBlocks.contains { $0.event.calendarID == "friends" })
+        #expect(model.layout.timedBlocks.contains { $0.event.calendarID == "work" })
+
+        model.setVisible(true, for: friends)
+        #expect(model.layout.timedBlocks.contains { $0.event.calendarID == "friends" })
+        #expect(!model.isFiltering)
+    }
+
+    @Test func hiddenCalendarsAreRemembered() {
+        let defaults = freshDefaults()
+        let first = makeModel(SampleCalendarProvider(events: sample), defaults: defaults)
+        first.refresh()
+        first.setVisible(false, for: try! #require(first.calendars.first { $0.id == "travel" }))
+
+        let second = makeModel(SampleCalendarProvider(events: sample), defaults: defaults)
+        second.refresh()
+
+        #expect(second.hiddenCalendarIDs == ["travel"])
+        #expect(!second.layout.allDayBars.contains { $0.event.calendarID == "travel" })
+    }
+
+    @Test func showAndHideAll() {
+        let model = makeModel(SampleCalendarProvider(events: sample))
+        model.refresh()
+
+        model.hideAllCalendars()
+        #expect(model.layout.timedBlocks.isEmpty && model.layout.allDayBars.isEmpty)
+        #expect(model.calendars.allSatisfy { !model.isVisible($0) })
+
+        model.showAllCalendars()
+        #expect(model.hiddenCalendarIDs.isEmpty)
+        #expect(!model.layout.timedBlocks.isEmpty)
+    }
+
     @Test func failingRequestKeepsStateAndShowsError() async {
-        let model = WeekModel(provider: FailingProvider(), calendar: calendar, now: { date(9, 12) })
+        let model = WeekModel(provider: FailingProvider(), calendar: calendar, defaults: freshDefaults(), now: { date(9, 12) })
 
         await model.requestAccess()
 
@@ -350,5 +410,6 @@ private final class FailingProvider: CalendarProvider {
     var authorization: CalendarAuthorization { .notDetermined }
     func requestFullAccess() async throws -> Bool { throw Failure() }
     func events(from start: Date, to end: Date) -> [CalendarEvent] { [] }
+    func calendars() -> [CalendarInfo] { [] }
     func observeChanges(_ handler: @escaping @MainActor () -> Void) {}
 }

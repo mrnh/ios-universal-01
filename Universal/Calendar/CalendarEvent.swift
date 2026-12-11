@@ -17,6 +17,8 @@ struct CalendarEvent: Identifiable, Equatable, Sendable {
     var organizer: String?
     var attendeeCount: Int = 0
     var timeZone: TimeZone?
+    /// The calendar's identifier, used to show or hide whole calendars.
+    var calendarID: String = ""
 
     /// The title, or a fallback for events that have none.
     var displayTitle: String {
@@ -34,4 +36,13 @@ extension CalendarEvent: Hashable {
     func hash(into hasher: inout Hasher) {
         hasher.combine(id)
     }
+}
+
+/// One of the user's calendars, for choosing which ones the week shows.
+struct CalendarInfo: Identifiable, Equatable, Sendable {
+    let id: String
+    var title: String
+    var color: Color
+    /// The account it belongs to, such as "iCloud" or a Google address.
+    var account: String
 }

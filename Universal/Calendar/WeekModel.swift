@@ -13,15 +13,26 @@ final class WeekModel {
     private(set) var isRequestingAccess = false
     /// Set when the permission request itself failed (not when the user said no).
     private(set) var errorMessage: String?
+    /// All of the user's calendars, for the show/hide list.
+    private(set) var calendars: [CalendarInfo] = []
+    /// Calendars the user chose to hide. Stored, so new calendars show up by default.
+    private(set) var hiddenCalendarIDs: Set<String>
+
+    /// UserDefaults key for `hiddenCalendarIDs`.
+    static let hiddenCalendarsKey = "calendar.hiddenCalendarIDs"
 
     @ObservationIgnored private let provider: any CalendarProvider
     @ObservationIgnored private let calendar: Calendar
     @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored private let defaults: UserDefaults
 
-    init(provider: any CalendarProvider, calendar: Calendar = .current, now: @escaping () -> Date = Date.init) {
+    init(provider: any CalendarProvider, calendar: Calendar = .current, defaults: UserDefaults = .standard,
+         now: @escaping () -> Date = Date.init) {
         self.provider = provider
         self.calendar = calendar
+        self.defaults = defaults
         self.now = now
+        hiddenCalendarIDs = Set(defaults.stringArray(forKey: Self.hiddenCalendarsKey) ?? [])
         let start = calendar.startOfWeek(for: now())
         weekStart = start
         layout = WeekLayout(weekStart: start, events: [], calendar: calendar)
@@ -37,9 +48,46 @@ final class WeekModel {
     /// Re-reads the permission and the week's events, for example when the app comes back from Settings.
     func refresh() {
         authorization = provider.authorization
+        calendars = authorization == .fullAccess ? provider.calendars() : []
         let end = calendar.date(byAdding: .day, value: 7, to: weekStart) ?? weekStart
         let events = authorization == .fullAccess ? provider.events(from: weekStart, to: end) : []
-        layout = WeekLayout(weekStart: weekStart, events: events, calendar: calendar)
+        let hidden = hiddenCalendarIDs
+        layout = WeekLayout(weekStart: weekStart, events: events.filter { !hidden.contains($0.calendarID) }, calendar: calendar)
+    }
+
+    // MARK: Showing and hiding calendars
+
+    /// Whether some of the user's calendars are hidden right now.
+    var isFiltering: Bool {
+        calendars.contains { hiddenCalendarIDs.contains($0.id) }
+    }
+
+    func isVisible(_ calendarInfo: CalendarInfo) -> Bool {
+        !hiddenCalendarIDs.contains(calendarInfo.id)
+    }
+
+    func setVisible(_ visible: Bool, for calendarInfo: CalendarInfo) {
+        if visible {
+            hiddenCalendarIDs.remove(calendarInfo.id)
+        } else {
+            hiddenCalendarIDs.insert(calendarInfo.id)
+        }
+        saveHiddenCalendars()
+    }
+
+    func showAllCalendars() {
+        hiddenCalendarIDs.subtract(calendars.map(\.id))
+        saveHiddenCalendars()
+    }
+
+    func hideAllCalendars() {
+        hiddenCalendarIDs.formUnion(calendars.map(\.id))
+        saveHiddenCalendars()
+    }
+
+    private func saveHiddenCalendars() {
+        defaults.set(hiddenCalendarIDs.sorted(), forKey: Self.hiddenCalendarsKey)
+        refresh()
     }
 
     func showNextWeek() { moveWeek(by: 1) }
