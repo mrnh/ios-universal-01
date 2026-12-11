@@ -27,6 +27,19 @@ final class SampleCalendarProvider: CalendarProvider {
         events.filter { $0.start < end && $0.end > start }
     }
 
+    func calendars() -> [CalendarInfo] {
+        var seen: [String: CalendarInfo] = [:]
+        for event in events where seen[event.calendarID] == nil {
+            seen[event.calendarID] = CalendarInfo(
+                id: event.calendarID, title: event.calendarName, color: event.calendarColor,
+                account: Self.sampleAccounts[event.calendarName] ?? "On My iPhone"
+            )
+        }
+        return Array(seen.values).sortedForDisplay()
+    }
+
+    private static let sampleAccounts = ["Work": "Google", "Personal": "iCloud", "Friends": "iCloud", "Travel": "iCloud"]
+
     func observeChanges(_ handler: @escaping @MainActor () -> Void) {
         changeHandler = handler
     }
@@ -50,7 +63,7 @@ final class SampleCalendarProvider: CalendarProvider {
                    url: URL? = nil, recurring: Bool = false, organizer: String? = nil, attendees: Int = 0) -> CalendarEvent {
             CalendarEvent(id: id, title: title, start: start, end: end, isAllDay: allDay, calendarName: name,
                           calendarColor: color, location: location, notes: notes, url: url, isRecurring: recurring,
-                          organizer: organizer, attendeeCount: attendees)
+                          organizer: organizer, attendeeCount: attendees, calendarID: name.lowercased())
         }
         return [
             event("offsite", "Team Offsite", day(0), day(2), allDay: true, calendar: "Work", .blue,

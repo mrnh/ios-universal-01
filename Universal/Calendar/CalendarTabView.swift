@@ -5,11 +5,12 @@ struct CalendarTabView: View {
     @State private var model: WeekModel
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
+    @State private var isShowingCalendarList = false
 
     private let formatter = CalendarEventFormatter()
 
-    init(provider: any CalendarProvider) {
-        _model = State(initialValue: WeekModel(provider: provider))
+    init(provider: any CalendarProvider, defaults: UserDefaults = .standard) {
+        _model = State(initialValue: WeekModel(provider: provider, defaults: defaults))
     }
 
     var body: some View {
@@ -25,6 +26,10 @@ struct CalendarTabView: View {
                 }
                 .navigationDestination(for: CalendarEvent.self) { event in
                     CalendarEventDetailView(event: event)
+                }
+                .sheet(isPresented: $isShowingCalendarList) {
+                    CalendarFilterView(model: model)
+                        .presentationDetents([.medium, .large])
                 }
         }
         .task { model.refresh() }
@@ -92,6 +97,15 @@ struct CalendarTabView: View {
                 Label("Previous Week", systemImage: "chevron.left")
             }
             .accessibilityIdentifier("week.previous")
+            Button {
+                isShowingCalendarList = true
+            } label: {
+                Label("Calendars", systemImage: model.isFiltering
+                      ? "line.3.horizontal.decrease.circle.fill"
+                      : "line.3.horizontal.decrease.circle")
+            }
+            .accessibilityIdentifier("week.calendars")
+            .accessibilityValue(model.isFiltering ? String(localized: "Some calendars hidden") : "")
         }
         ToolbarItemGroup(placement: .topBarTrailing) {
             if !model.isShowingCurrentWeek {

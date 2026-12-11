@@ -17,13 +17,25 @@ struct RootTabView: View {
                 NoteListView()
             }
             Tab("Calendar", systemImage: "calendar", value: AppTab.calendar) {
-                CalendarTabView(provider: calendarProvider)
+                CalendarTabView(provider: calendarProvider, defaults: Self.calendarDefaults)
             }
             Tab("Test", systemImage: "flask", value: AppTab.test) {
                 TestTabView()
             }
         }
     }
+
+    /// Where the Calendar tab remembers hidden calendars. UI tests get a fresh, separate store on every launch.
+    private static let calendarDefaults: UserDefaults = {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-ui-testing"),
+           let defaults = UserDefaults(suiteName: "ui-testing.calendar") {
+            defaults.removePersistentDomain(forName: "ui-testing.calendar")
+            return defaults
+        }
+        #endif
+        return .standard
+    }()
 
     /// The real calendars, or fake ones when UI tests start the app with
     /// `-calendar-sample <notDetermined|denied|restricted|fullAccess|empty>`.
