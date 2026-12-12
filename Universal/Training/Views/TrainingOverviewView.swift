@@ -43,6 +43,8 @@ struct TrainingOverviewView: View {
             }
         }
         .navigationTitle(variant.name)
+        // Program names are long ("Russian Masters Program"): a large title would be cut off
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu("More", systemImage: "ellipsis") {
