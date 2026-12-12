@@ -214,6 +214,8 @@ private struct ExerciseCardView: View {
             .onTapGesture {
                 if !isCurrent { onFocus() }
             }
+            // A container of its own, so the card's identifier doesn't replace its buttons' identifiers
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("training.card.\(card.entry)")
         }
     }
@@ -228,7 +230,7 @@ private struct ExerciseCardView: View {
                 Menu {
                     Button("Edit Sets…", systemImage: "pencil", action: onEdit)
                     Button(card.note == nil ? "Add Comment…" : "Edit Comment…", systemImage: "text.bubble", action: onComment)
-                    Picker(selection: Binding(get: { card.rest }, set: onRest)) {
+                    Picker(selection: Binding(get: { card.rest }, set: { onRest($0) })) {
                         ForEach(Array(stride(from: 15, through: 600, by: 15)), id: \.self) { seconds in
                             Text(SetText.minSec(seconds)).tag(seconds)
                         }
@@ -291,7 +293,8 @@ private struct SetToggles: View {
                             .font(.headline)
                             .monospacedDigit()
                             .frame(width: 40, height: 40)
-                            .foregroundStyle(done ? Color.white : Color.primary)
+                            // In a dimmed card white digits on the faded fill can't be read
+                            .foregroundStyle(done && enabled ? Color.white : Color.primary)
                             .background(Circle().fill(done ? (below ? Color.orange : Color.accentColor) : Color.clear))
                             .overlay(Circle().strokeBorder(done ? Color.clear : Color.secondary.opacity(0.6), lineWidth: 1.5))
                     }

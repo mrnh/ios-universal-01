@@ -108,6 +108,7 @@ private struct RestTimerContent: View {
         if reading.elapsed == nil {
             Button("Start", systemImage: "play.fill") { onAction(.start) }
                 .buttonStyle(.borderedProminent)
+                .foregroundStyle(.white) // in a list row the icon would take the tint and vanish
                 .accessibilityIdentifier("training.timer.start")
         } else if reading.isDone {
             Button("Restart", systemImage: "arrow.clockwise") { onAction(.start) }
@@ -119,6 +120,7 @@ private struct RestTimerContent: View {
                 .accessibilityIdentifier("training.timer.reset")
             Button("Resume", systemImage: "play.fill") { onAction(.resume) }
                 .buttonStyle(.borderedProminent)
+                .foregroundStyle(.white) // in a list row the icon would take the tint and vanish
                 .accessibilityIdentifier("training.timer.resume")
         } else {
             Button("+15s") { onAction(.addRest) }

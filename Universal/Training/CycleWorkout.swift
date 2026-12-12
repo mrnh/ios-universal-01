@@ -123,7 +123,8 @@ extension Cycle {
 
     /// Removes an exercise added to a session, with everything logged for it.
     mutating func removeExtra(_ plan: SessionPlan, _ id: String) {
-        extras?[plan.key] = sessionExtras(plan).filter { $0.id != id }
+        let remaining = sessionExtras(plan).filter { $0.id != id }
+        extras?[plan.key] = remaining
         let prefix = SessionKeys.card(plan.key, SessionKeys.secondary(id))
         let own = { (key: String) in key == prefix || key.hasPrefix("\(prefix):") }
         logs = logs.filter { !own($0.key) }

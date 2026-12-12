@@ -107,7 +107,8 @@ final class TrainingUITests: XCTestCase {
         attach(app, "Workout")
 
         app.buttons["training.session.finish"].tap()
-        let confirm = app.buttons["training.session.finishConfirm"]
+        // The dialog's action can show up twice in the tree (the sheet and its presentation layer)
+        let confirm = app.buttons["training.session.finishConfirm"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 2))
         confirm.tap()
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Finished'")).firstMatch.waitForExistence(timeout: 2))
