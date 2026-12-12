@@ -167,14 +167,16 @@ private struct PersonalBestsRow: View {
 /// Renames an exercise and marks it as bodyweight only.
 struct EditExerciseSheet: View {
     let exercise: CatalogExercise
+    var title = "Edit Exercise"
     let onSave: (String, Bool) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var name: String
     @State private var bodyweight: Bool
 
-    init(exercise: CatalogExercise, onSave: @escaping (String, Bool) -> Void) {
+    init(exercise: CatalogExercise, title: String = "Edit Exercise", onSave: @escaping (String, Bool) -> Void) {
         self.exercise = exercise
+        self.title = title
         self.onSave = onSave
         _name = State(initialValue: exercise.name)
         _bodyweight = State(initialValue: exercise.isBodyweight)
@@ -186,7 +188,7 @@ struct EditExerciseSheet: View {
                 TextField("Name", text: $name)
                 Toggle("Bodyweight only", isOn: $bodyweight)
             }
-            .navigationTitle("Edit Exercise")
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

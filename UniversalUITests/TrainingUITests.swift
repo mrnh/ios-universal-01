@@ -149,6 +149,35 @@ final class TrainingUITests: XCTestCase {
         attach(app, "Exercise history")
     }
 
+    func testSettings() {
+        let app = launch(sample: true)
+        let settings = app.buttons["training.settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 2))
+        settings.tap()
+        XCTAssertTrue(app.navigationBars["Training Settings"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.staticTexts["140 kg → 147 kg"].exists, "squat 1RM and the re-test goal")
+        XCTAssertFalse(app.buttons["training.settings.editLifts"].exists, "fixed once the cycle has started")
+
+        app.buttons["training.settings.groups"].tap()
+        XCTAssertTrue(app.navigationBars["Accessory Work"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.buttons["Overhead Press"].exists)
+        app.buttons["training.groups.add.A"].tap()
+        let pick = app.buttons["Tuck-Ups"]
+        XCTAssertTrue(pick.waitForExistence(timeout: 2))
+        pick.tap()
+        XCTAssertTrue(app.buttons["Tuck-Ups"].waitForExistence(timeout: 2), "added to group A")
+        attach(app, "Accessory work")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        let abort = app.buttons["training.settings.abort"]
+        if !abort.isHittable { app.swipeUp() }
+        abort.tap()
+        let confirm = app.buttons["Abort Cycle"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 2))
+        app.sheets.buttons["Abort Cycle"].exists ? app.sheets.buttons["Abort Cycle"].tap() : app.buttons.matching(identifier: "Abort Cycle").element(boundBy: 1).tap()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Aborted'")).firstMatch.waitForExistence(timeout: 2))
+    }
+
     private func attach(_ app: XCUIApplication, _ name: String) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name

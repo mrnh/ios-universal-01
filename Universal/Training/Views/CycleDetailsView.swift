@@ -157,7 +157,7 @@ struct CycleDetailsView: View {
 }
 
 /// A main-lift slot: the exercise and its 1RM, and the training max where the program uses one.
-private struct MainLiftField: View {
+struct MainLiftField: View {
     let index: Int
     @Binding var row: MainLiftRow
     let catalog: [CatalogExercise]
