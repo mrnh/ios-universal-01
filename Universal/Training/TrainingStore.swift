@@ -62,6 +62,8 @@ final class TrainingStore {
     var saveError: String?
 
     @ObservationIgnored private let fileURL: URL?
+    /// Called after every change, e.g. to schedule the rest timer's notifications.
+    @ObservationIgnored var onChange: (@MainActor (TrainingData?) -> Void)?
 
     /// A store kept in a file; nil keeps everything in memory (previews, UI tests).
     init(fileURL: URL?, data: TrainingData? = nil) {
@@ -73,7 +75,9 @@ final class TrainingStore {
     /// The store of the app, in Application Support.
     static func live() -> TrainingStore {
         let directory = URL.applicationSupportDirectory.appending(path: "Training", directoryHint: .isDirectory)
-        return TrainingStore(fileURL: directory.appending(path: "training-data.json"))
+        let store = TrainingStore(fileURL: directory.appending(path: "training-data.json"))
+        store.onChange = { RestTimerNotifications.shared.update(data: $0) }
+        return store
     }
 
     private func load(from url: URL) {
@@ -89,6 +93,7 @@ final class TrainingStore {
     }
 
     private func save() {
+        onChange?(data)
         guard let fileURL, let data else { return }
         do {
             try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)

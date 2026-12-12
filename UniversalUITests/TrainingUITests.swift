@@ -72,4 +72,51 @@ final class TrainingUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Session 1.1"].waitForExistence(timeout: 2))
         XCTAssertTrue(app.staticTexts["112 × 3 ✓ · 112 × 3 ✓ · 112 × 3 ✓ · 112 × 3 ✓ · 112 × 3 ✓ · 112 × 3 ✓"].exists)
     }
+
+    func testLoggingAWorkout() {
+        let app = launch(sample: true)
+        XCTAssertTrue(app.buttons["training.nextUp"].waitForExistence(timeout: 2))
+        app.buttons["training.nextUp"].tap()
+        XCTAssertTrue(app.navigationBars["Session 2.2"].waitForExistence(timeout: 2))
+
+        // The bar at the bottom shows bench press, set 5 (four are ticked), and ticks it
+        let bar = app.staticTexts["training.bar.set"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 2))
+        XCTAssertEqual(bar.label, "4 @ 80 kg")
+        app.buttons["training.bar.tick"].tap()
+        XCTAssertTrue(app.buttons["training.set.bench.4"].label.hasSuffix("done"), app.buttons["training.set.bench.4"].label)
+
+        // A set toggle unticks it again
+        app.buttons["training.set.bench.4"].tap()
+        XCTAssertFalse(app.buttons["training.set.bench.4"].label.hasSuffix("done"))
+
+        // The rest timer runs and pauses
+        app.buttons["training.timer.start"].tap()
+        XCTAssertTrue(app.staticTexts["training.timer.left"].waitForExistence(timeout: 2))
+        app.buttons["training.timer.pause"].tap()
+        XCTAssertTrue(app.buttons["training.timer.resume"].waitForExistence(timeout: 2))
+        app.buttons["training.timer.reset"].tap()
+        XCTAssertTrue(app.buttons["training.timer.start"].waitForExistence(timeout: 2))
+
+        // Tapping a dimmed exercise brings it into focus
+        let dips = app.descendants(matching: .any)["training.card.+dips"]
+        if !dips.isHittable { app.swipeUp() }
+        dips.tap()
+        XCTAssertTrue(app.buttons["training.set.+dips.0"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.buttons["training.set.+dips.0"].isEnabled)
+        attach(app, "Workout")
+
+        app.buttons["training.session.finish"].tap()
+        let confirm = app.buttons["training.session.finishConfirm"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 2))
+        confirm.tap()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Finished'")).firstMatch.waitForExistence(timeout: 2))
+    }
+
+    private func attach(_ app: XCUIApplication, _ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
 }

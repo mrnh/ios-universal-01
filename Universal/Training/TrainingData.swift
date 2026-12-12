@@ -67,8 +67,10 @@ struct ActiveSession: Codable, Equatable, Sendable {
 struct RestTimerState: Codable, Equatable, Sendable {
     /// Card key.
     var card: String
-    /// ISO 8601 date and time.
+    /// ISO 8601 date and time; moved later by the time spent paused and by extra rest.
     var startedAt: String
+    /// When the timer was paused; nil while it runs.
+    var pausedAt: String?
 }
 
 /// The options a cycle was started with. Which ones apply depends on the program.

@@ -4,12 +4,15 @@ import UniformTypeIdentifiers
 /// The Training tab: the setup of a first cycle, or the current cycle's overview.
 struct TrainingTabView: View {
     let store: TrainingStore
+    @State private var path = NavigationPath()
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             Group {
                 if let data = store.data, let cycle = data.currentCycle {
-                    TrainingOverviewView(store: store, data: data, cycle: cycle)
+                    TrainingOverviewView(store: store, data: data, cycle: cycle) { key in
+                        path.append(TrainingRoute.session(key))
+                    }
                 } else {
                     CycleSetupView(store: store, mode: .first, onDone: {})
                 }
@@ -17,9 +20,7 @@ struct TrainingTabView: View {
             .navigationDestination(for: TrainingRoute.self) { route in
                 switch route {
                 case .session(let key):
-                    if let data = store.data, let cycle = data.currentCycle, let plan = cycle.variant.plan(for: key) {
-                        SessionPlanView(data: data, cycle: cycle, plan: plan)
-                    }
+                    SessionView(store: store, key: key)
                 }
             }
         }

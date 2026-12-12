@@ -19,6 +19,7 @@ An iPhone notes app built with SwiftUI and SwiftData, with a home screen widget 
 - Photos sit in a small stack next to the title, with a counter. Flick the stack sideways to bring another photo on top; tap it for a full-screen view (swipe between photos, pinch or double-tap to zoom, swipe down to close).
   Long-press the top photo to make it the title image (shown first and in the list), copy it, paste an image over it, replace it, add photos or remove it.
 - Home screen widget: a small or medium card with a short static text. Long-press the home screen, tap Edit > Add Widget and search for Universal-01.
+- Training tab: plan and log strength training cycles (a native version of the Training Cycle web app). Choose a program (Russian Masters, Russian Squat Program, 5/3/1, Smolov Jr), enter your main lifts and 1RMs, and the app plans every session; planned weights are rounded up to the next 0.1 kg. During a session, tick sets, correct weight and reps, add exercises and notes, and use the rest timer, which notifies you when a rest is over even with the phone locked. Backups of the web app (data version 10) can be imported and exported from the overview's menu.
 
 Supported Markdown: headings, paragraphs, **bold**, *italic*, `code`, ~~strikethrough~~, links,
 bullet and numbered lists (nested), task lists (`- [ ]`, `- [x]`), quotes, code blocks and dividers.
