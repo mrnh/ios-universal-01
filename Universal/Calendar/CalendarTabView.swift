@@ -134,9 +134,9 @@ struct CalendarTabView: View {
             changeWeek(direction: model.directionToToday) { model.showCurrentWeek() }
         } label: {
             HStack(spacing: 4) {
-                if !todayIsAhead { Image(systemName: "arrow.uturn.backward") }
+                if !todayIsAhead { Image(systemName: "arrow.left") }
                 Text("Today")
-                if todayIsAhead { Image(systemName: "arrow.uturn.forward") }
+                if todayIsAhead { Image(systemName: "arrow.right") }
             }
             .font(.subheadline.weight(.semibold))
         }
