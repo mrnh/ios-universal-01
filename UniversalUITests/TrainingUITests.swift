@@ -70,7 +70,8 @@ final class TrainingUITests: XCTestCase {
         XCTAssertEqual(finished.value as? String, "Done", finished.label)
         finished.tap()
         XCTAssertTrue(app.navigationBars["Session 1.1"].waitForExistence(timeout: 2))
-        XCTAssertTrue(app.staticTexts["112 × 3 ✓ · 112 × 3 ✓ · 112 × 3 ✓ · 112 × 3 ✓ · 112 × 3 ✓ · 112 × 3 ✓"].exists)
+        // The finished workout groups equal sets: six done sets of 3 @ 112 kg
+        XCTAssertTrue(app.staticTexts["6×3 @ 112 kg"].waitForExistence(timeout: 2))
     }
 
     func testLoggingAWorkout() {
@@ -137,6 +138,9 @@ final class TrainingUITests: XCTestCase {
         attach(app, "Finished workout")
 
         app.navigationBars.buttons.element(boundBy: 0).tap()
+        // Back in the history, still scrolled down to the workout: the exercises are at the top
+        XCTAssertTrue(app.navigationBars["History"].waitForExistence(timeout: 2))
+        app.swipeDown()
         let squat = app.buttons["Squat"].firstMatch
         XCTAssertTrue(squat.waitForExistence(timeout: 2))
         squat.tap()
