@@ -5,4 +5,7 @@ extension Logger {
 
     /// Messages about storing and changing notes.
     static let notes = Logger(subsystem: subsystem, category: "Notes")
+
+    /// Messages about the training data.
+    static let training = Logger(subsystem: subsystem, category: "Training")
 }
