@@ -80,11 +80,7 @@ struct WeekGridView: View {
         let barRows = needed > maxAllDayRows ? maxAllDayRows - 1 : needed
         let rows = min(needed, maxAllDayRows)
         return ZStack(alignment: .topLeading) {
-            Image(systemName: "sun.max")
-                .font(.system(size: 9))
-                .foregroundStyle(.secondary)
-                .frame(width: gutterWidth, height: allDayRowHeight)
-                .accessibilityHidden(true)
+            Color.clear.frame(width: gutterWidth, height: allDayRowHeight)
             ForEach(layout.allDayBars.filter { $0.row < barRows }) { bar in
                 Button { onSelect(bar.event) } label: {
                     AllDayChip(bar: bar, isSelected: bar.event.id == selectedEventID)

@@ -16,12 +16,10 @@ struct CalendarTabView: View {
     var body: some View {
         NavigationStack {
             content
-                // The week view shows month and week number in the bar below the grid instead.
-                .navigationTitle(model.authorization == .fullAccess ? "" : String(localized: "Calendar"))
+                .navigationTitle("Calendar")
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    if model.authorization == .fullAccess { weekToolbar }
-                }
+                // The week view has no bar on top: its controls live in the row below the grid.
+                .toolbar(model.authorization == .fullAccess ? .hidden : .automatic, for: .navigationBar)
                 .navigationDestination(for: CalendarEvent.self) { event in
                     CalendarEventDetailView(event: event)
                 }
@@ -82,8 +80,8 @@ struct CalendarTabView: View {
                              selectedEventID: model.selectedEventID,
                              onSelect: { event in withAnimation(.snappy(duration: 0.2)) { model.toggleSelection(of: event) } },
                              onDeselect: { withAnimation(.snappy(duration: 0.2)) { model.clearSelection() } },
-                             onNextWeek: { changeWeek { model.showNextWeek() } },
-                             onPreviousWeek: { changeWeek { model.showPreviousWeek() } })
+                             onNextWeek: { changeWeek(direction: 1) { model.showNextWeek() } },
+                             onPreviousWeek: { changeWeek(direction: -1) { model.showPreviousWeek() } })
                     .padding(.trailing, 4)
                     // A new identity per week lets the old week slide out and the new one slide in.
                     .id(model.weekStart)
@@ -92,60 +90,69 @@ struct CalendarTabView: View {
                     .accessibilityIdentifier("week.grid")
                     .frame(maxHeight: .infinity)
                     .clipped()
-                EventPreviewBar(event: model.selectedEvent,
-                                weekTitle: formatter.weekTitle(weekStart: model.weekStart),
-                                weekNumber: formatter.weekNumberLabel(weekStart: model.weekStart))
+                bottomRow
             }
         }
     }
 
-    /// Runs a week change with the slide animation.
-    private func changeWeek(_ change: () -> Void) {
-        withAnimation(.smooth(duration: 0.35)) { change() }
-    }
-
-    @ToolbarContentBuilder
-    private var weekToolbar: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
+    /// The bar with the event or week info, plus "Today" (when away from this week) and the calendar filter.
+    private var bottomRow: some View {
+        HStack(spacing: 8) {
+            if model.directionToToday != 0 {
+                todayButton
+                    .transition(.move(edge: .leading).combined(with: .opacity))
+            }
+            EventPreviewBar(event: model.selectedEvent,
+                            weekTitle: formatter.weekTitle(weekStart: model.weekStart),
+                            weekNumber: formatter.weekNumberLabel(weekStart: model.weekStart))
             Button {
                 isShowingCalendarList = true
             } label: {
-                Label("Calendars", systemImage: model.isFiltering
+                Image(systemName: model.isFiltering
                       ? "line.3.horizontal.decrease.circle.fill"
-                      : "line.3.horizontal.decrease.circle")
+                      : "line.3.horizontal.decrease")
+                    .font(.title3)
+                    .frame(width: 32, height: 32)
             }
+            .buttonStyle(.glass)
+            .buttonBorderShape(.circle)
+            .accessibilityLabel("Calendars")
             .accessibilityIdentifier("week.calendars")
             .accessibilityValue(model.isFiltering ? String(localized: "Some calendars hidden") : "")
         }
-        // "Today" stands on its own in the middle, apart from the arrows.
-        ToolbarItem(placement: .principal) {
-            if !model.isShowingCurrentWeek {
-                Button {
-                    changeWeek { model.showCurrentWeek() }
-                } label: {
-                    Label("Today", systemImage: "arrow.uturn.backward")
-                        .labelStyle(.titleAndIcon)
-                        .font(.subheadline.weight(.semibold))
-                }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .accessibilityIdentifier("week.today")
-                .transition(.opacity.combined(with: .scale(scale: 0.9)))
+        .padding(.horizontal, 8)
+        .padding(.bottom, 4)
+        .animation(.smooth(duration: 0.3), value: model.directionToToday != 0)
+    }
+
+    /// Jumps back to this week. The arrow points the way to today: left with the text after it when
+    /// today is in the past, right after the text when today is still ahead.
+    private var todayButton: some View {
+        let todayIsAhead = model.directionToToday > 0
+        return Button {
+            changeWeek(direction: model.directionToToday) { model.showCurrentWeek() }
+        } label: {
+            HStack(spacing: 5) {
+                if !todayIsAhead { Image(systemName: "arrow.uturn.backward") }
+                Text("Today")
+                if todayIsAhead { Image(systemName: "arrow.uturn.forward") }
             }
+            .font(.subheadline.weight(.semibold))
+            .frame(height: 32)
         }
-        ToolbarItemGroup(placement: .topBarTrailing) {
-            Button {
-                changeWeek { model.showPreviousWeek() }
-            } label: {
-                Label("Previous Week", systemImage: "chevron.left")
-            }
-            .accessibilityIdentifier("week.previous")
-            Button {
-                changeWeek { model.showNextWeek() }
-            } label: {
-                Label("Next Week", systemImage: "chevron.right")
-            }
-            .accessibilityIdentifier("week.next")
+        .buttonStyle(.glass)
+        .buttonBorderShape(.capsule)
+        .accessibilityIdentifier("week.today")
+        .accessibilityValue(todayIsAhead ? String(localized: "Later") : String(localized: "Earlier"))
+    }
+
+    /// Runs a week change with the slide animation. The direction is set in an update of its own
+    /// first: SwiftUI removes a view with the transition it had in its last update, so without this
+    /// the outgoing week would still slide the old way after a change of direction.
+    private func changeWeek(direction: Int, _ change: @escaping () -> Void) {
+        model.prepareWeekChange(direction: direction)
+        Task { @MainActor in
+            withAnimation(.smooth(duration: 0.35)) { change() }
         }
     }
 }

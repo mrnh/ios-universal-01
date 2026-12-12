@@ -15,7 +15,6 @@ final class CalendarUITests: XCTestCase {
         let tab = app.tabBars.buttons["Calendar"]
         XCTAssertTrue(tab.waitForExistence(timeout: 5))
         tab.tap()
-        XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 2))
         XCTAssertTrue(tab.isSelected)
         return app
     }
@@ -35,7 +34,10 @@ final class CalendarUITests: XCTestCase {
 
         XCTAssertTrue(app.staticTexts["week.preview.month"].exists, "without a selection the bar shows the month")
         XCTAssertTrue(app.staticTexts["week.preview.weekNumber"].label.hasPrefix("Week "), "and the week number")
-        XCTAssertFalse(app.navigationBars.staticTexts["week.preview.month"].exists)
+        XCTAssertFalse(app.navigationBars.firstMatch.exists, "the week view has no bar on top")
+        XCTAssertFalse(app.buttons["week.next"].exists || app.buttons["week.previous"].exists, "no arrow buttons")
+        XCTAssertGreaterThan(app.buttons["week.calendars"].frame.minX, app.staticTexts["week.preview.month"].frame.maxX,
+                             "the filter sits right of the bar")
         app.buttons["week.event.book-3"].tap()
         XCTAssertTrue(app.buttons["week.preview"].waitForExistence(timeout: 2), "tapping an event fills the bar")
         XCTAssertFalse(app.staticTexts["calendar.detail.title"].exists, "and does not open the details yet")
@@ -76,16 +78,24 @@ final class CalendarUITests: XCTestCase {
         let app = launch(sample: "fullAccess")
         XCTAssertTrue(app.buttons["week.event.book-3"].waitForExistence(timeout: 2))
 
+        let grid = app.otherElements["week.grid"].firstMatch
         let thisWeek = app.staticTexts["week.preview.weekNumber"].label
-        app.buttons["week.next"].tap()
-        XCTAssertTrue(app.buttons["week.today"].waitForExistence(timeout: 2))
+        grid.swipeLeft()
+        let today = app.buttons["week.today"]
+        XCTAssertTrue(today.waitForExistence(timeout: 2), "swiping left shows the next week")
         XCTAssertNotEqual(app.staticTexts["week.preview.weekNumber"].label, thisWeek, "the bar follows the week")
-        XCTAssertLessThan(app.buttons["week.today"].frame.maxX, app.buttons["week.previous"].frame.minX - 20,
-                          "Today stands apart from the arrows")
+        XCTAssertEqual(today.value as? String, "Earlier", "from a later week, today lies back")
         XCTAssertFalse(app.buttons["week.event.book-3"].exists, "next week has no sample events")
         attach(app, "Next week")
 
-        app.buttons["week.today"].tap()
+        today.tap()
+        XCTAssertTrue(app.buttons["week.event.book-3"].waitForExistence(timeout: 2))
+
+        grid.swipeRight()
+        XCTAssertTrue(today.waitForExistence(timeout: 2), "swiping right shows the previous week")
+        XCTAssertEqual(today.value as? String, "Later", "from an earlier week, today lies ahead")
+        attach(app, "Previous week")
+        today.tap()
         XCTAssertTrue(app.buttons["week.event.book-3"].waitForExistence(timeout: 2))
 
         app.otherElements["week.grid"].firstMatch.swipeLeft()
@@ -159,7 +169,7 @@ final class CalendarUITests: XCTestCase {
         let app = launch(sample: "empty")
 
         XCTAssertTrue(app.otherElements["week.grid"].firstMatch.waitForExistence(timeout: 2))
-        XCTAssertTrue(app.buttons["week.next"].exists)
+        XCTAssertTrue(app.buttons["week.calendars"].exists)
     }
 
     /// The real EventKit path: the system prompt appears and full access shows the week.
@@ -197,7 +207,7 @@ final class CalendarUITests: XCTestCase {
         XCTAssertTrue(allowFull.exists, "the prompt offers full access")
         allowFull.tap()
 
-        XCTAssertTrue(app.buttons["week.next"].waitForExistence(timeout: 5), "with full access the tab shows the week")
+        XCTAssertTrue(app.buttons["week.calendars"].waitForExistence(timeout: 5), "with full access the tab shows the week")
         attach(app, "Real calendars")
     }
 
