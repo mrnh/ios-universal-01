@@ -214,7 +214,10 @@ struct WeightTextField: View {
                 .frame(minWidth: 50, maxWidth: 80)
                 .focused($focused)
                 .accessibilityIdentifier(identifier ?? label)
-                .onChange(of: text) { value = Weight.parse(text) }
+                .onChange(of: text) {
+                    let parsed = Weight.parse(text)
+                    if parsed != value { value = parsed }
+                }
             Text("kg")
                 .foregroundStyle(.secondary)
         }

@@ -33,6 +33,8 @@ struct ExerciseHistoryEntry: Equatable, Sendable {
     var date: String?
     /// Only the ticked sets.
     var sets: [LoggedSet]
+    /// The exercise's comment in that session.
+    var note: String? = nil
 }
 
 /// Main-lift sets not ticked in a session, for the finish confirmation.
@@ -202,7 +204,7 @@ extension TrainingData {
                     guard entry.exerciseId == id, kind == nil || entry.kind == kind else { return nil }
                     let sets = entry.sets.filter(\.isDone)
                     guard !sets.isEmpty else { return nil }
-                    return ExerciseHistoryEntry(cycleIndex: cycleIndex, order: order, plan: plan, kind: entry.kind, date: record.finishedAt, sets: sets)
+                    return ExerciseHistoryEntry(cycleIndex: cycleIndex, order: order, plan: plan, kind: entry.kind, date: record.finishedAt, sets: sets, note: entry.note)
                 }
             }
         }

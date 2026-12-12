@@ -115,7 +115,9 @@ struct WorkoutView: View {
             Text("Anything entered or adjusted in this session will be discarded.")
         }
         .sheet(isPresented: $adding) {
-            AddExerciseSheet(store: store, data: data, cycle: cycle, plan: plan)
+            AddExerciseSheet(data: data, excluded: Set(data.draftSecondaries(cycle, plan)), suggestsLastTime: plan.unplanned) { entry in
+                store.update { $0.updateCurrentCycle { $0.addExtra(plan, entry) } }
+            }
         }
         .sheet(item: $editing) { card in
             SetsEditorSheet(card: card) { rows in

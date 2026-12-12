@@ -107,7 +107,10 @@ struct NumberField: View {
                 .monospacedDigit()
                 .frame(width: 56)
                 .accessibilityIdentifier(label)
-                .onChange(of: text) { value = Weight.parse(text) }
+                .onChange(of: text) {
+                    let parsed = Weight.parse(text)
+                    if parsed != value { value = parsed }
+                }
             Text(unit)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
@@ -157,13 +160,15 @@ struct CommentSheet: View {
     }
 }
 
-/// Adds an exercise to this session only: the exercise and its sets, reps, weight and rest.
-/// In an extra session it starts from what was done last time.
+/// Adds an exercise to one session only (or to a finished workout): the exercise and its sets,
+/// reps, weight and rest. In an extra session it starts from what was done last time.
 struct AddExerciseSheet: View {
-    let store: TrainingStore
     let data: TrainingData
-    let cycle: Cycle
-    let plan: SessionPlan
+    /// Exercises already there.
+    let excluded: Set<String>
+    /// Start from what was done last time (extra sessions).
+    let suggestsLastTime: Bool
+    let onAdd: (GroupEntry) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var exerciseID: String?
@@ -172,10 +177,8 @@ struct AddExerciseSheet: View {
     @State private var weight: Double?
     @State private var rest = defaultRestSeconds
 
-    /// Every catalog exercise not already among this session's accessory work.
     private var choices: [CatalogExercise] {
-        let taken = Set(data.draftSecondaries(cycle, plan))
-        return data.catalog.filter { !taken.contains($0.id) }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        data.catalog.filter { !excluded.contains($0.id) }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
     var body: some View {
@@ -222,9 +225,9 @@ struct AddExerciseSheet: View {
         }
     }
 
-    /// An extra session starts an exercise from last time: its number of sets, and the reps and weight of the last set.
+    /// Starts from last time: its number of sets, and the reps and weight of the last set.
     private func suggest() {
-        guard plan.unplanned, let id = exerciseID, let last = data.exerciseHistory(id).last, let top = last.sets.last else { return }
+        guard suggestsLastTime, let id = exerciseID, let last = data.exerciseHistory(id).last, let top = last.sets.last else { return }
         sets = min(max(last.sets.count, 1), maxAccessorySets)
         reps = max(top.r ?? 1, 1)
         weight = top.w ?? 0
@@ -232,8 +235,7 @@ struct AddExerciseSheet: View {
 
     private func add() {
         guard let id = exerciseID else { return }
-        let entry = GroupEntry(id: id, sets: sets, reps: reps, weight: data.isBodyweight(id) ? 0 : (weight ?? 0), rest: rest)
-        store.update { $0.updateCurrentCycle { $0.addExtra(plan, entry) } }
+        onAdd(GroupEntry(id: id, sets: sets, reps: reps, weight: data.isBodyweight(id) ? 0 : (weight ?? 0), rest: rest))
         dismiss()
     }
 }
