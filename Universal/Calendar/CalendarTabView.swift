@@ -95,34 +95,35 @@ struct CalendarTabView: View {
         }
     }
 
-    /// The bar with the event or week info, plus "Today" (when away from this week) and the calendar filter.
+    /// The full-width bar under the grid: the selected event, or the month and week number with
+    /// "Today" (when away from this week) and the calendar filter at its right end.
     private var bottomRow: some View {
-        HStack(spacing: 8) {
-            if model.directionToToday != 0 {
-                todayButton
-                    .transition(.move(edge: .leading).combined(with: .opacity))
+        EventPreviewBar(event: model.selectedEvent,
+                        weekTitle: formatter.weekTitle(weekStart: model.weekStart),
+                        weekNumber: formatter.weekNumberLabel(weekStart: model.weekStart)) {
+            HStack(spacing: 8) {
+                if model.directionToToday != 0 {
+                    todayButton
+                        .transition(.opacity.combined(with: .scale(scale: 0.85, anchor: .trailing)))
+                }
+                Button {
+                    isShowingCalendarList = true
+                } label: {
+                    Image(systemName: model.isFiltering
+                          ? "line.3.horizontal.decrease.circle.fill"
+                          : "line.3.horizontal.decrease.circle")
+                        .font(.system(size: 26))
+                        .frame(width: 36, height: 36)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Color.accentColor)
+                .accessibilityLabel("Calendars")
+                .accessibilityIdentifier("week.calendars")
+                .accessibilityValue(model.isFiltering ? String(localized: "Some calendars hidden") : "")
             }
-            EventPreviewBar(event: model.selectedEvent,
-                            weekTitle: formatter.weekTitle(weekStart: model.weekStart),
-                            weekNumber: formatter.weekNumberLabel(weekStart: model.weekStart))
-            Button {
-                isShowingCalendarList = true
-            } label: {
-                Image(systemName: model.isFiltering
-                      ? "line.3.horizontal.decrease.circle.fill"
-                      : "line.3.horizontal.decrease")
-                    .font(.title3)
-                    .frame(width: 32, height: 32)
-            }
-            .buttonStyle(.glass)
-            .buttonBorderShape(.circle)
-            .accessibilityLabel("Calendars")
-            .accessibilityIdentifier("week.calendars")
-            .accessibilityValue(model.isFiltering ? String(localized: "Some calendars hidden") : "")
+            .animation(.smooth(duration: 0.3), value: model.directionToToday != 0)
         }
-        .padding(.horizontal, 8)
-        .padding(.bottom, 4)
-        .animation(.smooth(duration: 0.3), value: model.directionToToday != 0)
     }
 
     /// Jumps back to this week. The arrow points the way to today: left with the text after it when
@@ -132,16 +133,16 @@ struct CalendarTabView: View {
         return Button {
             changeWeek(direction: model.directionToToday) { model.showCurrentWeek() }
         } label: {
-            HStack(spacing: 5) {
+            HStack(spacing: 4) {
                 if !todayIsAhead { Image(systemName: "arrow.uturn.backward") }
                 Text("Today")
                 if todayIsAhead { Image(systemName: "arrow.uturn.forward") }
             }
             .font(.subheadline.weight(.semibold))
-            .frame(height: 32)
         }
-        .buttonStyle(.glass)
+        .buttonStyle(.bordered)
         .buttonBorderShape(.capsule)
+        .controlSize(.small)
         .accessibilityIdentifier("week.today")
         .accessibilityValue(todayIsAhead ? String(localized: "Later") : String(localized: "Earlier"))
     }

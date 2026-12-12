@@ -37,9 +37,10 @@ final class CalendarUITests: XCTestCase {
         XCTAssertFalse(app.navigationBars.firstMatch.exists, "the week view has no bar on top")
         XCTAssertFalse(app.buttons["week.next"].exists || app.buttons["week.previous"].exists, "no arrow buttons")
         XCTAssertGreaterThan(app.buttons["week.calendars"].frame.minX, app.staticTexts["week.preview.month"].frame.maxX,
-                             "the filter sits right of the bar")
+                             "the filter sits at the right end of the bar")
         app.buttons["week.event.book-3"].tap()
         XCTAssertTrue(app.buttons["week.preview"].waitForExistence(timeout: 2), "tapping an event fills the bar")
+        XCTAssertFalse(app.buttons["week.calendars"].exists, "the bar hides its buttons while an event is selected")
         XCTAssertFalse(app.staticTexts["calendar.detail.title"].exists, "and does not open the details yet")
         XCTAssertTrue(app.buttons["week.event.book-3"].isSelected, "the tapped event is highlighted")
         XCTAssertTrue(hasText("Book Club", in: app.buttons["week.preview"]))
