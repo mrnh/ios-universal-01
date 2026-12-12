@@ -15,8 +15,8 @@ struct WeekGridView: View {
     private let calendar = Calendar.current
 
     // Sizes tuned for a 375–440 pt wide iPhone screen.
-    private let gutterWidth: CGFloat = 24
-    private let headerHeight: CGFloat = 38
+    private let gutterWidth: CGFloat = 26
+    private let headerHeight: CGFloat = 46
     private let allDayRowHeight: CGFloat = 17
     private let maxAllDayRows = 3
 
@@ -54,12 +54,12 @@ struct WeekGridView: View {
                 let isToday = calendar.isDate(day, inSameDayAs: now)
                 VStack(spacing: 2) {
                     Text(formatter.weekdayLabel(for: day))
-                        .font(.system(size: 10, weight: .medium))
+                        .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(isToday ? Color.accentColor : .secondary)
                     Text(day.formatted(.dateTime.day()))
-                        .font(.system(size: 14, weight: isToday ? .bold : .medium))
+                        .font(.system(size: 17, weight: isToday ? .bold : .medium))
                         .foregroundStyle(isToday ? Color.white : .primary)
-                        .frame(width: 24, height: 24)
+                        .frame(width: 28, height: 28)
                         .background {
                             if isToday { Circle().fill(Color.accentColor) }
                         }
@@ -136,10 +136,10 @@ struct WeekGridView: View {
                         .frame(width: proxy.size.width - gutterWidth, height: 0.5)
                         .offset(x: gutterWidth, y: y)
                     Text(hour % labelStep == 0 ? String(hour) : "")
-                        .font(.system(size: 9, weight: .medium).monospacedDigit())
+                        .font(.system(size: 12, weight: .medium).monospacedDigit())
                         .foregroundStyle(.secondary)
                         .frame(width: gutterWidth - 4, alignment: .trailing)
-                        .offset(y: max(y - 5, 0))
+                        .offset(y: max(y - 7, 0))
                         .accessibilityHidden(true)
                 }
 
