@@ -155,17 +155,25 @@ final class TrainingUITests: XCTestCase {
         XCTAssertTrue(settings.waitForExistence(timeout: 2))
         settings.tap()
         XCTAssertTrue(app.navigationBars["Training Settings"].waitForExistence(timeout: 2))
-        XCTAssertTrue(app.staticTexts["140 kg → 147 kg"].exists, "squat 1RM and the re-test goal")
+        // LabeledContent reads out as one element ("Squat, 140 kg → 147 kg"), its text may sit in the label or the value
+        let squatLift = app.descendants(matching: .any).matching(NSPredicate(
+            format: "(label CONTAINS '140' AND label CONTAINS '147') OR (value CONTAINS '140' AND value CONTAINS '147')")).firstMatch
+        XCTAssertTrue(squatLift.exists, "squat 1RM and the re-test goal")
         XCTAssertFalse(app.buttons["training.settings.editLifts"].exists, "fixed once the cycle has started")
+        attach(app, "Settings")
 
         app.buttons["training.settings.groups"].tap()
         XCTAssertTrue(app.navigationBars["Accessory Work"].waitForExistence(timeout: 2))
-        XCTAssertTrue(app.buttons["Overhead Press"].exists)
+        // A row reads out as "Overhead Press, 3×8 @ 40 kg · rest 1:30"
+        func row(_ name: String) -> XCUIElement {
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "\(name),")).firstMatch
+        }
+        XCTAssertTrue(row("Overhead Press").exists)
         app.buttons["training.groups.add.A"].tap()
         let pick = app.buttons["Tuck-Ups"]
         XCTAssertTrue(pick.waitForExistence(timeout: 2))
         pick.tap()
-        XCTAssertTrue(app.buttons["Tuck-Ups"].waitForExistence(timeout: 2), "added to group A")
+        XCTAssertTrue(row("Tuck-Ups").waitForExistence(timeout: 2), "added to group A")
         attach(app, "Accessory work")
         app.navigationBars.buttons.element(boundBy: 0).tap()
 

@@ -187,11 +187,12 @@ struct GroupsEditorView: View {
                                 editing = EditedEntry(group: group, entry: entry)
                             } label: {
                                 VStack(alignment: .leading, spacing: 2) {
+                                    // Concrete colors: in a list button .primary/.secondary resolve to the tint
                                     Text(data.exerciseName(entry.id))
-                                        .foregroundStyle(.primary)
+                                        .foregroundStyle(Color.primary)
                                     Text("\(entry.text(bodyweight: data.isBodyweight(entry.id))) · rest \(SetText.minSec(entry.rest))")
                                         .font(.footnote)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(Color.secondary)
                                         .monospacedDigit()
                                 }
                             }
@@ -212,7 +213,10 @@ struct GroupsEditorView: View {
                                 }
                             }
                         } label: {
+                            // The whole row opens the menu, not only the label's text
                             Label("Add Exercise", systemImage: "plus")
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(.rect)
                         }
                         .disabled(available.isEmpty)
                         .accessibilityIdentifier("training.groups.add.\(group)")
