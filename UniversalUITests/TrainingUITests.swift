@@ -114,6 +114,37 @@ final class TrainingUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Finished'")).firstMatch.waitForExistence(timeout: 2))
     }
 
+    func testHistory() {
+        let app = launch(sample: true)
+        let history = app.buttons["training.history"]
+        XCTAssertTrue(history.waitForExistence(timeout: 2))
+        history.tap()
+        XCTAssertTrue(app.navigationBars["History"].waitForExistence(timeout: 2))
+
+        let workout = app.buttons["training.history.0:w1s1"]
+        if !workout.isHittable { app.swipeUp() }
+        XCTAssertTrue(workout.waitForExistence(timeout: 2))
+        workout.tap()
+        XCTAssertTrue(app.navigationBars["Session 1.1"].waitForExistence(timeout: 2))
+        app.buttons["training.workout.edit"].tap()
+        let done = app.buttons["Set 1 done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 2))
+        XCTAssertTrue(done.isSelected)
+        done.tap()
+        XCTAssertFalse(app.buttons["Set 1 done"].firstMatch.isSelected, "unticked while correcting")
+        app.buttons["training.workout.edit"].tap()
+        XCTAssertTrue(app.staticTexts["Squat"].exists || app.buttons["Squat"].exists)
+        attach(app, "Finished workout")
+
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let squat = app.buttons["Squat"].firstMatch
+        XCTAssertTrue(squat.waitForExistence(timeout: 2))
+        squat.tap()
+        XCTAssertTrue(app.navigationBars["Squat"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.staticTexts["Personal Bests"].exists || app.staticTexts["PERSONAL BESTS"].exists)
+        attach(app, "Exercise history")
+    }
+
     private func attach(_ app: XCUIApplication, _ name: String) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name

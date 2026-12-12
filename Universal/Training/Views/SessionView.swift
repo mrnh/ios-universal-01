@@ -9,8 +9,8 @@ struct SessionView: View {
     var body: some View {
         if let data = store.data, let cycle = data.currentCycle, let plan = cycle.variant.plan(for: key) {
             Group {
-                if let record = cycle.finished[plan.key] {
-                    FinishedSessionView(data: data, plan: plan, record: record)
+                if cycle.finished[plan.key] != nil {
+                    FinishedWorkoutView(store: store, cycleIndex: data.cycles.count - 1, key: plan.key)
                 } else if cycle.active?.key == plan.key {
                     WorkoutView(store: store, data: data, cycle: cycle, plan: plan)
                 } else if plan.unplanned {
@@ -109,7 +109,9 @@ private struct SessionPreviewView: View {
             }
         }
         .sheet(isPresented: $adding) {
-            AddExerciseSheet(store: store, data: data, cycle: cycle, plan: plan)
+            AddExerciseSheet(data: data, excluded: Set(data.draftSecondaries(cycle, plan)), suggestsLastTime: plan.unplanned) { entry in
+                store.update { $0.updateCurrentCycle { $0.addExtra(plan, entry) } }
+            }
         }
     }
 
@@ -162,61 +164,5 @@ struct RetestBadge: View {
             .padding(.horizontal, 6)
             .padding(.vertical, 1)
             .background(Color.accentColor.opacity(0.15), in: .capsule)
-    }
-}
-
-// MARK: - Finished
-
-/// A finished session: what was logged.
-struct FinishedSessionView: View {
-    let data: TrainingData
-    let plan: SessionPlan
-    let record: SessionRecord
-
-    var body: some View {
-        List {
-            Section {
-                ForEach(Array(record.entries.enumerated()), id: \.offset) { _, entry in
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Text(entry.name)
-                            if entry.retest == true { RetestBadge() }
-                        }
-                        Text(setsText(entry))
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                        if let note = entry.note {
-                            Text(note)
-                                .font(.footnote)
-                                .italic()
-                        }
-                    }
-                    .padding(.vertical, 2)
-                }
-            } header: {
-                if let day = record.finishedAt {
-                    Text("Finished \(TrainingDay.text(day))")
-                } else {
-                    Text("Finished")
-                }
-            } footer: {
-                if let note = record.note {
-                    Text(note)
-                }
-            }
-        }
-    }
-
-    /// "80 × 4 ✓ · 80 × 4 ✓ · 80 × 3"; bodyweight sets show reps only.
-    private func setsText(_ entry: RecordEntry) -> String {
-        if entry.sets.isEmpty { return "No sets logged" }
-        let bodyweight = data.isBodyweight(entry.exerciseId)
-        return entry.sets.map { set in
-            let reps = set.r.map(String.init) ?? "–"
-            let text = bodyweight || (set.w ?? 0) == 0 ? "\(reps) reps" : "\(Weight.text(set.w)) × \(reps)"
-            return set.isDone ? "\(text) ✓" : text
-        }
-        .joined(separator: " · ")
     }
 }

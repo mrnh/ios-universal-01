@@ -49,6 +49,12 @@ struct TrainingOverviewView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
+                NavigationLink(value: TrainingRoute.history) {
+                    Label("History", systemImage: "clock.arrow.circlepath")
+                }
+                .accessibilityIdentifier("training.history")
+            }
+            ToolbarItem(placement: .primaryAction) {
                 Menu("More", systemImage: "ellipsis") {
                     Button("Start Extra Session", systemImage: "figure.strengthtraining.traditional") {
                         let plan = SessionPlan.unplanned(key: cycle.nextUnplannedKey)

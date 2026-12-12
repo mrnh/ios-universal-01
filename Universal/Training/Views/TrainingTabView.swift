@@ -21,6 +21,12 @@ struct TrainingTabView: View {
                 switch route {
                 case .session(let key):
                     SessionView(store: store, key: key)
+                case .history:
+                    TrainingHistoryView(store: store)
+                case .workout(let cycle, let key):
+                    FinishedWorkoutView(store: store, cycleIndex: cycle, key: key)
+                case .exercise(let id):
+                    ExerciseHistoryView(store: store, exerciseID: id)
                 }
             }
         }
@@ -38,6 +44,10 @@ struct TrainingTabView: View {
 /// Screens pushed inside the Training tab.
 enum TrainingRoute: Hashable {
     case session(String)
+    case history
+    /// A finished workout of any cycle.
+    case workout(cycle: Int, key: String)
+    case exercise(String)
 }
 
 /// Whether a setup starts the very first cycle or a later one.
