@@ -23,6 +23,9 @@ struct TrainingTabView: View {
                 }
             }
         }
+        // A fresh stack once the first cycle exists: the setup's pushed details screen
+        // would otherwise stay on top of the overview that replaces the setup.
+        .id(store.data?.currentCycle == nil)
         .alert("Couldn't Save", isPresented: Binding(get: { store.saveError != nil }, set: { if !$0 { store.saveError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {

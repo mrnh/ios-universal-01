@@ -35,7 +35,11 @@ struct TrainingOverviewView: View {
                 progressSection
             }
             .onAppear {
-                proxy.scrollTo(cycle.currentWeek, anchor: .top)
+                // With a session up next, its row at the top is what matters; scrolling to the
+                // current week would push it out of view. Otherwise show the current week.
+                if cycle.isAborted || (cycle.activePlan ?? cycle.nextSession) == nil {
+                    proxy.scrollTo(cycle.currentWeek, anchor: .top)
+                }
             }
         }
         .navigationTitle(variant.name)

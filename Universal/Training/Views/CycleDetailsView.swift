@@ -34,6 +34,27 @@ struct CycleDetailsView: View {
     private var catalog: [CatalogExercise] { store.data?.catalog ?? TrainingData.defaultCatalog }
 
     var body: some View {
+        ScrollViewReader { proxy in
+            form
+                .onChange(of: error) {
+                    // The message sits below the lifts: bring it into view
+                    if error != nil { withAnimation { proxy.scrollTo(Self.errorID, anchor: .bottom) } }
+                }
+        }
+        .navigationTitle(program.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Start", action: start)
+                    .accessibilityIdentifier("training.details.start")
+            }
+        }
+        .onChange(of: rows) { error = nil }
+    }
+
+    private static let errorID = "error"
+
+    private var form: some View {
         Form {
             Section {
                 Text(variant.intro)
@@ -85,17 +106,9 @@ struct CycleDetailsView: View {
                         .foregroundStyle(.red)
                         .accessibilityIdentifier("training.details.error")
                 }
+                .id(Self.errorID)
             }
         }
-        .navigationTitle(program.name)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Start", action: start)
-                    .accessibilityIdentifier("training.details.start")
-            }
-        }
-        .onChange(of: rows) { error = nil }
     }
 
     @ViewBuilder

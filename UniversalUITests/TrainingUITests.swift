@@ -36,12 +36,14 @@ final class TrainingUITests: XCTestCase {
             field.tap()
             field.typeText(value)
         }
-        XCTAssertTrue(app.staticTexts["TM 54 kg"].exists, "the training max next to the 1RM")
+        // The TM text joins the field's "1RM" label: "1RM, TM 54 kg"
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", "TM 54 kg")).firstMatch.exists,
+                      "the training max next to the 1RM")
         app.buttons["training.details.start"].tap()
 
         XCTAssertTrue(app.navigationBars["5/3/1"].waitForExistence(timeout: 2))
         XCTAssertTrue(app.buttons["training.nextUp"].exists)
-        XCTAssertTrue(app.buttons["training.nextUp"].label.contains("Session 1.1"))
+        XCTAssertTrue(app.buttons["training.nextUp"].label.contains("Session 1.1"), app.buttons["training.nextUp"].label)
         XCTAssertTrue(app.buttons["training.nextUp"].label.contains("Overhead Press 5 / 5 / 5+ @ 35.1 / 40.5 / 45.9 kg"),
                       "planned weights rounded up to 0.1 kg: \(app.buttons["training.nextUp"].label)")
     }
@@ -64,7 +66,8 @@ final class TrainingUITests: XCTestCase {
         let finished = app.buttons["training.session.w1s1"]
         if !finished.isHittable { app.swipeDown() }
         XCTAssertTrue(finished.waitForExistence(timeout: 2))
-        XCTAssertTrue(finished.label.contains("Done"))
+        // The status is the row's accessibility value
+        XCTAssertEqual(finished.value as? String, "Done", finished.label)
         finished.tap()
         XCTAssertTrue(app.navigationBars["Session 1.1"].waitForExistence(timeout: 2))
         XCTAssertTrue(app.staticTexts["112 × 3 ✓ · 112 × 3 ✓ · 112 × 3 ✓ · 112 × 3 ✓ · 112 × 3 ✓ · 112 × 3 ✓"].exists)
