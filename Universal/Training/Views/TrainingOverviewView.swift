@@ -5,6 +5,8 @@ struct TrainingOverviewView: View {
     let store: TrainingStore
     let data: TrainingData
     let cycle: Cycle
+    /// Opens a session on top of the overview.
+    let openSession: (String) -> Void
 
     /// The numbers the next cycle starts from, while its setup is open.
     @State private var nextCycle: NextCycleSetup?
@@ -48,6 +50,13 @@ struct TrainingOverviewView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu("More", systemImage: "ellipsis") {
+                    Button("Start Extra Session", systemImage: "figure.strengthtraining.traditional") {
+                        let plan = SessionPlan.unplanned(key: cycle.nextUnplannedKey)
+                        store.update { $0.startSession(plan) }
+                        openSession(plan.key)
+                    }
+                    .disabled(cycle.active != nil || cycle.isAborted)
+                    .accessibilityIdentifier("training.startExtra")
                     Button("Start New Cycle…", systemImage: "plus") {
                         nextCycle = NextCycleSetup(numbers: cycle.nextCycleNumbers().mapValues(\.value))
                     }

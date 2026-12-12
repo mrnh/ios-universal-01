@@ -6,6 +6,7 @@ struct UniversalApp: App {
     private let container: ModelContainer
 
     init() {
+        RestTimerNotifications.shared.activate()
         do {
             container = try NoteStore.makeContainer(inMemory: Self.usesInMemoryStore)
         } catch {
