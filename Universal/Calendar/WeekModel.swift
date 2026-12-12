@@ -51,6 +51,19 @@ final class WeekModel {
         calendar.isDate(weekStart, inSameDayAs: calendar.startOfWeek(for: now()))
     }
 
+    /// Where today lies from the week on screen: 1 = later, -1 = earlier, 0 = this week.
+    var directionToToday: Int {
+        let current = calendar.startOfWeek(for: now())
+        if calendar.isDate(weekStart, inSameDayAs: current) { return 0 }
+        return current > weekStart ? 1 : -1
+    }
+
+    /// Sets the slide direction ahead of a week change. The view applies it in its own update
+    /// first, so the week that slides out already uses the new direction.
+    func prepareWeekChange(direction: Int) {
+        weekMoveDirection = direction >= 0 ? 1 : -1
+    }
+
     /// Re-reads the permission and the week's events, for example when the app comes back from Settings.
     func refresh() {
         authorization = provider.authorization

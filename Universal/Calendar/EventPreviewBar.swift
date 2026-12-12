@@ -39,8 +39,6 @@ struct EventPreviewBar: View {
         .overlay {
             RoundedRectangle(cornerRadius: 16).strokeBorder(.separator, lineWidth: 0.5)
         }
-        .padding(.horizontal, 8)
-        .padding(.bottom, 4)
         .animation(.snappy(duration: 0.2), value: event?.id)
     }
 
