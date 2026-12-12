@@ -233,3 +233,65 @@ enum ExerciseStats {
         return groups
     }
 }
+
+// MARK: - Settings
+
+/// A new accessory exercise in a group starts with this prescription.
+let defaultGroupEntry = (sets: 3, reps: 10, weight: 0.0, rest: defaultRestSeconds)
+
+extension TrainingData {
+    /// Ends the current cycle here: an open session is finished as it is, nothing else is lost.
+    mutating func abortCycle(now: Date = .now) {
+        finishOpenSession(on: TrainingDay.today(now))
+        updateCurrentCycle {
+            $0.timer = nil
+            $0.abortedAt = TrainingDay.today(now)
+        }
+    }
+
+    /// Changes the current cycle's main lifts and 1RMs (only before it has started).
+    /// Returns what is missing, or nil when saved.
+    @discardableResult
+    mutating func setMainLifts(_ rows: [MainLiftRow]) -> String? {
+        if let error = MainLiftRow.error(rows) { return error }
+        guard currentCycle?.hasStarted == false else { return "The cycle has started; its main lifts are fixed." }
+        updateCurrentCycle { cycle in
+            cycle.primaries = rows.map(\.id)
+            var oneRM: [String: Double] = [:]
+            for row in rows {
+                if let id = row.id, let value = row.oneRM { oneRM[id] = value }
+            }
+            cycle.oneRM = oneRM
+        }
+        return nil
+    }
+
+    /// Moves the current cycle's start (only before it has started).
+    mutating func setStartDate(_ day: String) {
+        guard currentCycle?.hasStarted == false else { return }
+        updateCurrentCycle { $0.startDate = day }
+    }
+
+    /// Adds an exercise to the catalog; returns its id.
+    @discardableResult
+    mutating func addExercise(name: String, bodyweight: Bool) -> String {
+        let id = UUID().uuidString.lowercased()
+        catalog.append(CatalogExercise(id: id, name: name.trimmingCharacters(in: .whitespaces), bodyweight: bodyweight ? true : nil))
+        return id
+    }
+
+    /// Changes the accessory work of a group of the current program.
+    mutating func updateGroup(_ group: String, _ change: (inout [GroupEntry]) -> Void) {
+        guard let program = currentCycle?.variant.id else { return }
+        var list = groups[program]?[group] ?? []
+        change(&list)
+        groups[program, default: [:]][group] = list
+    }
+
+    mutating func addToGroup(_ group: String, exercise id: String) {
+        updateGroup(group) { list in
+            guard !list.contains(where: { $0.id == id }) else { return }
+            list.append(GroupEntry(id: id, sets: defaultGroupEntry.sets, reps: defaultGroupEntry.reps, weight: defaultGroupEntry.weight, rest: defaultGroupEntry.rest))
+        }
+    }
+}

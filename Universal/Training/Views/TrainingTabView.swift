@@ -27,6 +27,12 @@ struct TrainingTabView: View {
                     FinishedWorkoutView(store: store, cycleIndex: cycle, key: key)
                 case .exercise(let id):
                     ExerciseHistoryView(store: store, exerciseID: id)
+                case .settings:
+                    TrainingSettingsView(store: store)
+                case .groups:
+                    GroupsEditorView(store: store)
+                case .catalog:
+                    ExerciseCatalogView(store: store)
                 }
             }
         }
@@ -48,6 +54,9 @@ enum TrainingRoute: Hashable {
     /// A finished workout of any cycle.
     case workout(cycle: Int, key: String)
     case exercise(String)
+    case settings
+    case groups
+    case catalog
 }
 
 /// Whether a setup starts the very first cycle or a later one.

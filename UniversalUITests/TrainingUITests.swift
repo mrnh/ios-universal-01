@@ -149,6 +149,43 @@ final class TrainingUITests: XCTestCase {
         attach(app, "Exercise history")
     }
 
+    func testSettings() {
+        let app = launch(sample: true)
+        let settings = app.buttons["training.settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 2))
+        settings.tap()
+        XCTAssertTrue(app.navigationBars["Training Settings"].waitForExistence(timeout: 2))
+        // LabeledContent reads out as one element ("Squat, 140 kg → 147 kg"), its text may sit in the label or the value
+        let squatLift = app.descendants(matching: .any).matching(NSPredicate(
+            format: "(label CONTAINS '140' AND label CONTAINS '147') OR (value CONTAINS '140' AND value CONTAINS '147')")).firstMatch
+        XCTAssertTrue(squatLift.exists, "squat 1RM and the re-test goal")
+        XCTAssertFalse(app.buttons["training.settings.editLifts"].exists, "fixed once the cycle has started")
+        attach(app, "Settings")
+
+        app.buttons["training.settings.groups"].tap()
+        XCTAssertTrue(app.navigationBars["Accessory Work"].waitForExistence(timeout: 2))
+        // A row reads out as "Overhead Press, 3×8 @ 40 kg · rest 1:30"
+        func row(_ name: String) -> XCUIElement {
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "\(name),")).firstMatch
+        }
+        XCTAssertTrue(row("Overhead Press").exists)
+        app.buttons["training.groups.add.A"].tap()
+        let pick = app.buttons["Tuck-Ups"]
+        XCTAssertTrue(pick.waitForExistence(timeout: 2))
+        pick.tap()
+        XCTAssertTrue(row("Tuck-Ups").waitForExistence(timeout: 2), "added to group A")
+        attach(app, "Accessory work")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        let abort = app.buttons["training.settings.abort"]
+        if !abort.isHittable { app.swipeUp() }
+        abort.tap()
+        let confirm = app.buttons["Abort Cycle"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 2))
+        app.sheets.buttons["Abort Cycle"].exists ? app.sheets.buttons["Abort Cycle"].tap() : app.buttons.matching(identifier: "Abort Cycle").element(boundBy: 1).tap()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Aborted'")).firstMatch.waitForExistence(timeout: 2))
+    }
+
     private func attach(_ app: XCUIApplication, _ name: String) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name

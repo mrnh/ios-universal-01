@@ -55,6 +55,12 @@ struct TrainingOverviewView: View {
                 .accessibilityIdentifier("training.history")
             }
             ToolbarItem(placement: .primaryAction) {
+                NavigationLink(value: TrainingRoute.settings) {
+                    Label("Settings", systemImage: "gearshape")
+                }
+                .accessibilityIdentifier("training.settings")
+            }
+            ToolbarItem(placement: .primaryAction) {
                 Menu("More", systemImage: "ellipsis") {
                     Button("Start Extra Session", systemImage: "figure.strengthtraining.traditional") {
                         let plan = SessionPlan.unplanned(key: cycle.nextUnplannedKey)
